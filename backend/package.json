@@ -4,16 +4,17 @@
   "description": "Production-grade, highly scalable backend API for Garbage Collection & Waste Management Platform",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "dev": "npx tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "eslint . --ext .ts",
     "format": "prettier --write \"src/**/*.ts\"",
-    "test": "echo \"Error: no test specified\" && exit 0",
-    "migrate:create": "node-pg-migrate create --migrations-dir migrations",
-    "migrate:up": "node-pg-migrate up --migrations-dir migrations",
-    "migrate:down": "node-pg-migrate down --migrations-dir migrations",
-    "migrate:status": "node-pg-migrate status --migrations-dir migrations"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "migrate:create": "npx node-pg-migrate create --envPath .env --migrations-dir migrations",
+    "migrate:up": "npx node-pg-migrate up --envPath .env --migrations-dir migrations",
+    "migrate:down": "npx node-pg-migrate down --envPath .env --migrations-dir migrations",
+    "migrate:dry": "npx node-pg-migrate up --dry-run --envPath .env --migrations-dir migrations"
   },
   "keywords": [
     "garbage-collection",
@@ -23,7 +24,8 @@
     "typescript",
     "postgresql",
     "pg",
-    "node-pg-migrate"
+    "node-pg-migrate",
+    "razorpay"
   ],
   "author": "",
   "license": "ISC",
@@ -32,9 +34,16 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^7.3.1",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
-    "pg": "^8.12.0"
+    "pg": "^8.12.0",
+    "pino": "^9.2.0",
+    "pino-http": "^10.1.0",
+    "razorpay": "^2.9.4",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -43,12 +52,18 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^20.14.9",
     "@types/pg": "^8.11.6",
+    "@types/supertest": "^6.0.2",
+    "@types/swagger-jsdoc": "^6.0.4",
+    "@types/swagger-ui-express": "^4.1.6",
     "@typescript-eslint/eslint-plugin": "^7.15.0",
     "@typescript-eslint/parser": "^7.15.0",
     "eslint": "^8.57.0",
     "node-pg-migrate": "^7.5.1",
     "prettier": "^3.3.2",
+    "supertest": "^7.0.0",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.5.2"
+    "tsx": "^4.23.12",
+    "typescript": "^5.5.2",
+    "vitest": "^1.6.0"
   }
 }

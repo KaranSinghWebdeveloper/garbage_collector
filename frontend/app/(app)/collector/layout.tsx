@@ -1,9 +1,10 @@
 'use client'
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
 import {
   Truck,
   Briefcase,
@@ -12,8 +13,6 @@ import {
   User,
   Leaf,
   LogOut,
-  Power,
-  ShieldCheck,
 } from 'lucide-react'
 
 const COLLECTOR_NAV = [
@@ -26,7 +25,14 @@ const COLLECTOR_NAV = [
 
 export default function CollectorAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { logout } = useAuth()
   const [isOnline, setIsOnline] = useState(true)
+
+  const handleLogout = async () => {
+    await logout()
+    router.push(ROUTES.login)
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-gray-900 flex flex-col font-sans">
@@ -56,15 +62,17 @@ export default function CollectorAppLayout({ children }: { children: React.React
             {isOnline ? 'DUTY ONLINE' : 'DUTY OFFLINE'}
           </button>
 
-          <Link href={ROUTES.login}>
-            <button className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors" title="Log Out">
-              <LogOut className="w-4 h-4" />
-            </button>
-          </Link>
+          <button
+            onClick={handleLogout}
+            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            title="Log Out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
-      {/* Main Container: Sticky Viewport Sidebar + Scrollable Content */}
+      {/* Main Container */}
       <div className="flex-1 flex w-full min-h-[calc(100vh-4rem)] bg-slate-50">
         {/* Desktop Sticky Sidebar */}
         <aside className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 space-y-1.5 shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">

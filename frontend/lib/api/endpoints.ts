@@ -1,0 +1,58 @@
+export const API_ENDPOINTS = {
+  // Auth
+  auth: {
+    login: '/auth/login',
+    register: '/auth/register',
+    refresh: '/auth/refresh',
+    logout: '/auth/logout',
+    me: '/auth/me',
+  },
+  // Customer Portal
+  customer: {
+    dashboard: '/customer/dashboard',
+    profile: '/customer/profile',
+    addresses: '/customer/addresses',
+    pickups: '/customer/pickups',
+    pickupById: (id: string) => `/customer/pickups/${id}`,
+    cancelPickup: (id: string) => `/customer/pickups/${id}/cancel`,
+    tracking: (pickupId: string) => `/customer/tracking/${pickupId}`,
+    dailyPlan: '/customer/daily-plan',
+    subscribeDailyPlan: '/customer/daily-plan/subscribe',
+    pauseDailyPlan: (id: string) => `/customer/daily-plan/${id}/pause`,
+    resumeDailyPlan: (id: string) => `/customer/daily-plan/${id}/resume`,
+    cancelDailyPlan: (id: string) => `/customer/daily-plan/${id}/cancel`,
+    recycle: '/customer/recycle',
+    recycleRequest: '/customer/recycle/request',
+    recyclePoints: '/customer/recycle/points',
+    payments: '/customer/payments',
+    payNow: '/customer/payments/pay-now',
+    notifications: '/customer/notifications',
+    markAllNotificationsRead: '/customer/notifications/read-all',
+  },
+  // Collector Portal
+  collector: {
+    dashboard: '/collector/dashboard',
+    profile: '/collector/profile',
+    availability: '/collector/availability',
+    location: '/collector/location',
+    jobs: '/collector/jobs',
+    jobById: (id: string) => `/collector/jobs/${id}`,
+    acceptJob: (id: string) => `/collector/jobs/${id}/accept`,
+    rejectJob: (id: string) => `/collector/jobs/${id}/reject`,
+    startJob: (id: string) => `/collector/jobs/${id}/start`,
+    arriveJob: (id: string) => `/collector/jobs/${id}/arrive`,
+    completeJob: (id: string) => `/collector/jobs/${id}/complete`,
+    earnings: '/collector/earnings',
+  },
+  // Admin Portal
+  admin: {
+    dashboard: '/admin/dashboard',
+    users: '/admin/users',
+    updateUserStatus: (id: string) => `/admin/users/${id}/status`,
+    wasteTypes: '/admin/waste-types',
+    deactivateWasteType: (id: string) => `/admin/waste-types/${id}`,
+    assignPickup: (id: string) => `/admin/pickups/${id}/assign`,
+    weeklyOff: '/admin/settings/weekly-off',
+    operatingRadius: '/admin/settings/operating-radius',
+  },
+};

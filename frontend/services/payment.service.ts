@@ -1,34 +1,30 @@
-import { delay } from '@/lib/utils'
-import { mockPayments } from '@/mock'
-import type { Payment, PaymentMethod } from '@/types'
-
-const payments: Payment[] = [...mockPayments]
+import { apiClient } from '@/lib/api/client';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import type { Payment, PaymentMethod } from '@/types';
 
 export const paymentService = {
-  async getPayments(customerId: string): Promise<Payment[]> {
-    await delay(400)
-    return payments.filter(p => p.customerId === customerId)
+  async getPayments(_customerId?: string): Promise<Payment[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.customer.payments);
+      return res.data?.data || res.data || [];
+    } catch {
+      return [];
+    }
   },
 
   async processPayment(data: { amount: number; method: PaymentMethod; description: string; customerId: string }): Promise<Payment> {
-    await delay(1500) // Simulate payment processing
-    if (Math.random() < 0.05) throw new Error('Payment declined. Please try again.')
-    const payment: Payment = {
-      id: 'pay-' + Date.now().toString(36).toUpperCase(),
-      customerId: data.customerId,
+    const res = await apiClient.post(API_ENDPOINTS.customer.payNow, {
       amount: data.amount,
-      method: data.method,
-      status: 'SUCCESS',
-      description: data.description,
-      transactionId: 'TXN' + Date.now().toString().slice(-6),
-      createdAt: new Date().toISOString(),
-    }
-    payments.unshift(payment)
-    return payment
+    });
+    return res.data;
   },
 
   async getAllPayments(): Promise<Payment[]> {
-    await delay(400)
-    return payments
+    try {
+      const res = await apiClient.get('/payments');
+      return res.data?.data || res.data || [];
+    } catch {
+      return [];
+    }
   },
-}
+};

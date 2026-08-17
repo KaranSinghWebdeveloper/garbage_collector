@@ -2,7 +2,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { authService } from '@/services'
+import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/config/constants'
 import { Card, Input, Button } from '@/components/ui'
 import type { UserRole } from '@/types'
@@ -10,11 +10,13 @@ import { Leaf, ArrowRight, Navigation, CheckCircle2 } from 'lucide-react'
 
 export default function RegisterPage() {
   const router = useRouter()
+  const { register } = useAuth()
   const [role, setRole] = useState<UserRole>('CUSTOMER')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
 
   // Location State & Single Location Button
   const [locationText, setLocationText] = useState('Location not set yet')
@@ -34,7 +36,6 @@ export default function RegisterPage() {
           setHasLocation(true)
         },
         () => {
-          // Fallback simulation
           setLocationText('📍 Location Captured: Andheri West, Mumbai (19.1136° N, 72.8697° E)')
           setIsLocating(false)
           setHasLocation(true)
@@ -50,13 +51,16 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
+    setError('')
     try {
-      await authService.register({ name, email, phone, password })
-      if (role === 'COLLECTOR') {
+      const user = await register({ name, email, phone, password })
+      if (user.role === 'COLLECTOR') {
         router.push(ROUTES.collector)
       } else {
         router.push(ROUTES.app)
       }
+    } catch (err: any) {
+      setError(err.message || 'Registration failed. Please check your details.')
     } finally {
       setIsLoading(false)
     }
@@ -77,8 +81,10 @@ export default function RegisterPage() {
         </div>
 
         <Card className="p-6 sm:p-8 space-y-5 border border-gray-200 shadow-xl bg-white rounded-3xl">
+          {error && <div className="p-3 rounded-xl bg-red-50 text-red-600 text-xs font-semibold">{error}</div>}
+
           <form onSubmit={handleRegister} className="space-y-4">
-            {/* RADIO BUTTON: ROLE SELECTION (CUSTOMER OR COLLECTOR) */}
+            {/* RADIO BUTTON: ROLE SELECTION */}
             <div className="space-y-2 bg-brand-50/60 p-3.5 rounded-2xl border border-brand-200">
               <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
                 Register As:
@@ -127,10 +133,10 @@ export default function RegisterPage() {
             {/* FORM INPUTS */}
             <Input label="Full Name" required value={name} onChange={e => setName(e.target.value)} placeholder={role === 'COLLECTOR' ? 'Ramesh Kumar' : 'Priya Sharma'} />
             <Input label="Phone Number" required value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" />
-            <Input label="Email Address" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={role === 'COLLECTOR' ? 'collector@example.com' : 'priya@example.com'} />
+            <Input label="Email Address" type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder={role === 'COLLECTOR' ? 'collector@example.com' : 'priya@example.com'} />
             <Input label="Password" type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
 
-            {/* SINGLE BUTTON TO TAKE CURRENT LOCATION */}
+            {/* LOCATION BUTTON */}
             <div className="space-y-2 pt-1 border-t border-gray-100">
               <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
                 Location Setup

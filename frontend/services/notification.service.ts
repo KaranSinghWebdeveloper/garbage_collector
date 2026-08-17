@@ -1,27 +1,22 @@
-import { delay } from '@/lib/utils'
-import { mockNotifications } from '@/mock'
-import type { Notification } from '@/types'
-
-const notifications: Notification[] = [...mockNotifications]
+import { apiClient } from '@/lib/api/client';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import type { Notification } from '@/types';
 
 export const notificationService = {
-  async getNotifications(userId: string): Promise<Notification[]> {
-    await delay(300)
-    return notifications.filter(n => n.userId === userId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  async getNotifications(_userId?: string): Promise<Notification[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.customer.notifications);
+      return res.data?.data || res.data || [];
+    } catch {
+      return [];
+    }
   },
 
   async markAsRead(id: string): Promise<void> {
-    await delay(200)
-    const notif = notifications.find(n => n.id === id)
-    if (notif) notif.isRead = true
+    await apiClient.patch(`/notifications/${id}/read`);
   },
 
-  async markAllAsRead(userId: string): Promise<void> {
-    await delay(300)
-    notifications.filter(n => n.userId === userId).forEach(n => { n.isRead = true })
+  async markAllAsRead(_userId?: string): Promise<void> {
+    await apiClient.patch(API_ENDPOINTS.customer.markAllNotificationsRead);
   },
-
-  getUnreadCount(userId: string): number {
-    return notifications.filter(n => n.userId === userId && !n.isRead).length
-  },
-}
+};

@@ -126,7 +126,7 @@ export default function AdminSubscriptionsPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm">{task.customerName}</span>
-                    <Badge variant={isInRadius ? 'brand' : 'secondary'} className="text-[10px]">
+                    <Badge variant={isInRadius ? 'brand' : 'neutral'} className="text-[10px]">
                       {task.distanceKm} km
                     </Badge>
                   </div>
@@ -142,7 +142,7 @@ export default function AdminSubscriptionsPage() {
                       <Badge variant="warning">Pending Collector</Badge>
                     )
                   ) : (
-                    <Badge variant="secondary">Outside {radiusKm}km</Badge>
+                    <Badge variant="neutral">Outside {radiusKm}km</Badge>
                   )}
                 </div>
               </div>

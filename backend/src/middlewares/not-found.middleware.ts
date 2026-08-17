@@ -1,12 +1,6 @@
 import { Request, Response } from 'express';
-import { sendError } from '../utils/api-response.js';
-import { HTTP_STATUS, ERROR_CODES } from '../constants/index.js';
+import { sendError } from '../utils/response.js';
 
 export const notFoundHandler = (req: Request, res: Response): Response => {
-  return sendError({
-    res,
-    statusCode: HTTP_STATUS.NOT_FOUND,
-    message: `Resource not found: [${req.method}] ${req.originalUrl}`,
-    code: ERROR_CODES.NOT_FOUND,
-  });
+  return sendError(res, `Resource not found: [${req.method}] ${req.originalUrl}`, 404, 'NOT_FOUND_ERROR');
 };

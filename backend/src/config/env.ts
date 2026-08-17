@@ -1,24 +1,30 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import { z } from 'zod';
 
-// Load environment variables from .env file
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-export const config = {
-  env: process.env.NODE_ENV || 'development',
-  port: parseInt(process.env.PORT || '5000', 10),
-  db: {
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT || '5432', 10),
-    name: process.env.DB_NAME || 'garbage_collector',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || 'postgres',
-    max: parseInt(process.env.DB_MAX_POOL || '20', 10),
-    idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT || '30000', 10),
-    connectionTimeoutMillis: parseInt(process.env.DB_CONN_TIMEOUT || '3000', 10),
-  },
-  jwt: {
-    secret: process.env.JWT_SECRET || 'super_secret_production_key_change_me_in_prod',
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  },
-};
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.string().transform((val) => parseInt(val, 10)).default('5000'),
+  DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/garbage_collector'),
+  JWT_ACCESS_SECRET: z.string().default('super_secret_access_key_change_in_production'),
+  JWT_REFRESH_SECRET: z.string().default('super_secret_refresh_key_change_in_production'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  RAZORPAY_KEY_ID: z.string().default('rzp_test_mock_key_id'),
+  RAZORPAY_KEY_SECRET: z.string().default('rzp_test_mock_key_secret'),
+  RAZORPAY_WEBHOOK_SECRET: z.string().default('rzp_webhook_mock_secret'),
+  RAZORPAY_MODE: z.enum(['test', 'live']).default('test'),
+});
+
+const _env = envSchema.safeParse(process.env);
+
+if (!_env.success) {
+  console.error('❌ Invalid Environment Configuration:', _env.error.format());
+  throw new Error('Invalid Environment Configuration');
+}
+
+export const env = _env.data;

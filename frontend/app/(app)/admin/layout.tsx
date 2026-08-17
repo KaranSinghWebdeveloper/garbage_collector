@@ -1,9 +1,10 @@
 'use client'
 import React from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
 import {
   LayoutDashboard,
   Users,
@@ -28,6 +29,13 @@ const ADMIN_NAV = [
 
 export default function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, logout } = useAuth()
+
+  const handleLogout = async () => {
+    await logout()
+    router.push(ROUTES.login)
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -45,17 +53,21 @@ export default function AdminAppLayout({ children }: { children: React.ReactNode
             <div className="w-8 h-8 rounded-full bg-slate-800 text-brand-400 font-bold flex items-center justify-center text-xs border border-slate-700">
               AD
             </div>
-            <span className="text-xs font-semibold text-slate-300 hidden sm:inline">Admin Console</span>
+            <span className="text-xs font-semibold text-slate-300 hidden sm:inline">
+              {user?.name || 'Admin Console'}
+            </span>
           </div>
-          <Link href={ROUTES.login}>
-            <button className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" title="Log Out">
-              <LogOut className="w-4 h-4" />
-            </button>
-          </Link>
+          <button
+            onClick={handleLogout}
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            title="Log Out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
-      {/* Main Body Container: Sticky Sidebar + Scrollable Content */}
+      {/* Main Body Container */}
       <div className="flex-1 flex w-full min-h-[calc(100vh-4rem)] bg-slate-950">
         {/* Desktop Sticky Sidebar */}
         <aside className="hidden lg:block w-64 bg-slate-900 border-r border-slate-800 p-4 space-y-1.5 shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">

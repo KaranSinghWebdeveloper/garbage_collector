@@ -1,16 +1,17 @@
 'use client'
 import React from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
 import {
   Home,
   Clock,
   CalendarCheck,
   Recycle,
   CreditCard,
-  User,
+  User as UserIcon,
   Leaf,
   PlusCircle,
   LogOut,
@@ -23,11 +24,22 @@ const NAV_ITEMS = [
   { label: 'Daily Plan', href: ROUTES.appDailyPlan, icon: CalendarCheck },
   { label: 'Recycle', href: ROUTES.appRecycle, icon: Recycle },
   { label: 'Payments', href: ROUTES.appPayments, icon: CreditCard },
-  { label: 'Profile', href: ROUTES.appProfile, icon: User },
+  { label: 'Profile', href: ROUTES.appProfile, icon: UserIcon },
 ]
 
 export default function CustomerAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, logout } = useAuth()
+
+  const handleLogout = async () => {
+    await logout()
+    router.push(ROUTES.login)
+  }
+
+  const initials = user?.name
+    ? user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+    : 'PS'
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -78,18 +90,19 @@ export default function CustomerAppLayout({ children }: { children: React.ReactN
         <div className="p-4 border-t border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-brand-100 text-brand-800 font-bold flex items-center justify-center text-xs">
-              PS
+              {initials}
             </div>
             <div className="text-xs">
-              <div className="font-bold text-gray-900">Priya Sharma</div>
-              <div className="text-gray-500">Customer Account</div>
+              <div className="font-bold text-gray-900">{user?.name || 'Priya Sharma'}</div>
+              <div className="text-gray-500">{user?.email || 'Customer Account'}</div>
             </div>
           </div>
-          <Link href={ROUTES.login}>
-            <button className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-              <LogOut className="w-4 h-4" />
-            </button>
-          </Link>
+          <button
+            onClick={handleLogout}
+            className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
 

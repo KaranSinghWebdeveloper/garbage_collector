@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
-import { AppError } from '../utils/app-error.js';
-import { sendError } from '../utils/api-response.js';
-import { HTTP_STATUS, ERROR_CODES } from '../constants/index.js';
-import { config } from '../config/env.js';
+import { AppError } from '../utils/errors.js';
+import { sendError } from '../utils/response.js';
+import { logger } from '../config/logger.js';
+import { env } from '../config/env.js';
 
 export const errorHandler = (
   err: any,
@@ -10,34 +10,28 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction,
 ): Response => {
-  if (config.env === 'development') {
-    console.error('[Error Handler Log]:', err);
-  }
+  logger.error(
+    {
+      requestId: req.requestId,
+      method: req.method,
+      url: req.originalUrl,
+      userId: req.user?.id,
+      err: {
+        message: err.message,
+        stack: env.NODE_ENV === 'development' ? err.stack : undefined,
+      },
+    },
+    'API Request Error',
+  );
 
   if (err instanceof AppError) {
-    return sendError({
-      res,
-      statusCode: err.statusCode,
-      message: err.message,
-      code: err.errorCode,
-    });
+    return sendError(res, err.message, err.statusCode, err.errorCode, err.details);
   }
 
-  // Handle PostgreSQL Specific Syntax / Constraint Errors gracefully
+  // Database Constraint / Syntax Errors
   if (err.code && typeof err.code === 'string' && err.code.length === 5) {
-    return sendError({
-      res,
-      statusCode: HTTP_STATUS.BAD_REQUEST,
-      message: 'Database query execution error',
-      code: ERROR_CODES.DB_ERROR,
-      errors: config.env === 'development' ? { pgCode: err.code, detail: err.detail } : undefined,
-    });
+    return sendError(res, 'Database error occurred', 400, 'DATABASE_ERROR');
   }
 
-  return sendError({
-    res,
-    statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR,
-    message: 'Internal server error',
-    code: ERROR_CODES.INTERNAL_ERROR,
-  });
+  return sendError(res, 'Internal server error', 500, 'INTERNAL_SERVER_ERROR');
 };

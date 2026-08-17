@@ -1,117 +1,103 @@
-import { delay } from '@/lib/utils'
-import { mockSubscriptions, mockDailySubscriptionTasks, adminOperatingRadiusKm, setMockAdminOperatingRadiusKm, adminWeeklyOffDay, setMockAdminWeeklyOffDay } from '@/mock'
-import type { Subscription, SubscriptionStatus, DailySubscriptionTask } from '@/types'
-
-const subscriptions: Subscription[] = [...mockSubscriptions]
-const dailyTasks: DailySubscriptionTask[] = [...mockDailySubscriptionTasks]
-let currentRadiusKm = adminOperatingRadiusKm
-let currentOffDay = adminWeeklyOffDay
+import { apiClient } from '@/lib/api/client';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import type { Subscription, SubscriptionStatus, DailySubscriptionTask } from '@/types';
 
 export interface CreateSubscriptionData {
-  planId: string
-  addressId: string
-  preferredTimeSlot: string
-  startDate: string
+  planId: string;
+  addressId: string;
+  preferredTimeSlot: string;
+  startDate: string;
 }
 
 export const subscriptionService = {
-  async getSubscription(customerId: string): Promise<Subscription | null> {
-    await delay(300)
-    return subscriptions.find(s => s.customerId === customerId && s.status === 'ACTIVE') ?? null
+  async getSubscription(_customerId?: string): Promise<Subscription | null> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.customer.dailyPlan);
+      return res.data?.subscription || null;
+    } catch {
+      return null;
+    }
   },
 
-  async getAllSubscriptions(customerId: string): Promise<Subscription[]> {
-    await delay(300)
-    return subscriptions.filter(s => s.customerId === customerId)
+  async getAllSubscriptions(_customerId?: string): Promise<Subscription[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.customer.dailyPlan);
+      return res.data?.subscription ? [res.data.subscription] : [];
+    } catch {
+      return [];
+    }
   },
 
   async createSubscription(data: CreateSubscriptionData): Promise<Subscription> {
-    await delay(600)
-    const id = 'sub-' + Date.now().toString(36).toUpperCase()
-    const existing = subscriptions[0]
-    const sub: Subscription = {
-      ...existing,
-      id,
-      planId: data.planId,
-      preferredTimeSlot: data.preferredTimeSlot,
-      startDate: data.startDate,
-      status: 'ACTIVE',
-      completedPickups: 0,
-      missedPickups: 0,
-      totalPickups: 26,
-      completionRate: 100,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    subscriptions.unshift(sub)
-    return sub
+    const res = await apiClient.post(API_ENDPOINTS.customer.subscribeDailyPlan, data);
+    return res.data;
   },
 
   async updateSubscriptionStatus(id: string, status: SubscriptionStatus): Promise<Subscription> {
-    await delay(300)
-    const sub = subscriptions.find(s => s.id === id)
-    if (!sub) throw new Error('Subscription not found')
-    sub.status = status
-    sub.updatedAt = new Date().toISOString()
-    return sub
+    const action = status === 'PAUSED' ? 'pause' : status === 'CANCELLED' ? 'cancel' : 'resume';
+    const res = await apiClient.patch(`/customer/daily-plan/${id}/${action}`);
+    return res.data;
   },
 
   async getAllForAdmin(): Promise<Subscription[]> {
-    await delay(300)
-    return subscriptions
+    try {
+      const res = await apiClient.get('/subscriptions/plans');
+      return res.data || [];
+    } catch {
+      return [];
+    }
   },
 
-  // ── Radius & Geofenced Daily Tasks ──────────────────────────
+  // Operating Radius
   async getOperatingRadius(): Promise<number> {
-    await delay(100)
-    return currentRadiusKm
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.admin.operatingRadius);
+      return res.data?.operatingRadiusKm || 15;
+    } catch {
+      return 15;
+    }
   },
 
   async setOperatingRadius(radiusKm: number): Promise<number> {
-    await delay(200)
-    currentRadiusKm = radiusKm
-    setMockAdminOperatingRadiusKm(radiusKm)
-    return currentRadiusKm
+    const res = await apiClient.patch(API_ENDPOINTS.admin.operatingRadius, { radiusKm });
+    return res.data?.operatingRadiusKm || radiusKm;
   },
 
-  // ── Weekly Off-Day Management ──────────────────────────────
+  // Weekly Off-Day Management
   async getWeeklyOffDay(): Promise<string> {
-    await delay(100)
-    return currentOffDay
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.admin.weeklyOff);
+      return res.data?.weeklyOffDay || 'Wednesday';
+    } catch {
+      return 'Wednesday';
+    }
   },
 
   async setWeeklyOffDay(day: string): Promise<string> {
-    await delay(200)
-    currentOffDay = day
-    setMockAdminWeeklyOffDay(day)
-    return currentOffDay
+    const res = await apiClient.patch(API_ENDPOINTS.admin.weeklyOff, { day });
+    return res.data?.weeklyOffDay || day;
   },
 
-  async getDailySubscriptionTasks(radiusKm?: number): Promise<DailySubscriptionTask[]> {
-    await delay(300)
-    const activeRadius = radiusKm ?? currentRadiusKm
-    return dailyTasks.filter(t => t.distanceKm <= activeRadius)
+  async getDailySubscriptionTasks(_radiusKm?: number): Promise<DailySubscriptionTask[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.collector.jobs);
+      return res.data?.data || [];
+    } catch {
+      return [];
+    }
   },
 
   async getAllDailySubscriptionTasks(): Promise<DailySubscriptionTask[]> {
-    await delay(300)
-    return dailyTasks
-  },
-
-  async completeDailyTask(taskId: string, collectorName: string = 'Ramesh Kumar'): Promise<DailySubscriptionTask> {
-    await delay(300)
-    const task = dailyTasks.find(t => t.id === taskId)
-    if (!task) throw new Error('Daily task not found')
-    task.status = 'COMPLETED'
-    task.completedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    task.completedByCollectorName = collectorName
-
-    // Also update main customer subscription stats if applicable
-    const sub = subscriptions.find(s => s.id === task.subscriptionId)
-    if (sub) {
-      sub.completedPickups += 1
-      sub.completionRate = Math.min(100, Math.round((sub.completedPickups / sub.totalPickups) * 100))
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.collector.jobs);
+      return res.data?.data || [];
+    } catch {
+      return [];
     }
-    return task
   },
-}
+
+  async completeDailyTask(taskId: string, _collectorName?: string): Promise<any> {
+    const res = await apiClient.post(API_ENDPOINTS.collector.completeJob(taskId));
+    return res.data;
+  },
+};

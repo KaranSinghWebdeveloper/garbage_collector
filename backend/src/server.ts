@@ -1,34 +1,40 @@
 import app from './app.js';
-import { config } from './config/env.js';
-import { db } from './config/database.js';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { pool } from './database/pool.js';
+import { checkDatabaseHealth } from './config/database.js';
 
 const startServer = async () => {
   try {
-    // Verify PostgreSQL Pool Connectivity on Startup
-    const isDbHealthy = await db.checkHealth();
+    const isDbHealthy = await checkDatabaseHealth();
     if (isDbHealthy) {
-      console.log(`[Database] PostgreSQL connection pool initialized (${config.db.host}:${config.db.port}/${config.db.name})`);
+      logger.info(`[Database] PostgreSQL pool initialized successfully on ${env.DATABASE_URL.split('@')[1] || 'localhost'}`);
     } else {
-      console.warn(`[Database] Warning: Initial PostgreSQL connection check failed. Will retry on request.`);
+      logger.warn('[Database] Warning: Initial database health check returned unready.');
     }
 
-    const server = app.listen(config.port, () => {
-      console.log(`[Server] Garbage Collection Backend running in [${config.env}] mode on port ${config.port}`);
-      console.log(`[Health] GET http://localhost:${config.port}/api/v1/health`);
+    const server = app.listen(env.PORT, () => {
+      logger.info(`🚀 Garbage Collection Backend running in [${env.NODE_ENV}] mode on port ${env.PORT}`);
+      logger.info(`📊 Health Check: GET http://localhost:${env.PORT}/health`);
+      logger.info(`📚 Swagger Documentation: http://localhost:${env.PORT}/api/docs`);
     });
 
-    // Graceful Shutdown Handlers
     const handleShutdown = async (signal: string) => {
-      console.log(`[Server] Received ${signal}. Starting graceful shutdown...`);
+      logger.info(`[Server] Received ${signal}. Initiating graceful shutdown...`);
       server.close(async () => {
-        console.log('[Server] HTTP server closed.');
-        await db.close();
-        process.exit(0);
+        logger.info('[Server] HTTP server closed.');
+        try {
+          await pool.end();
+          logger.info('[Database] PostgreSQL connection pool closed.');
+          process.exit(0);
+        } catch (err) {
+          logger.error({ err }, '[Database] Error closing PostgreSQL pool');
+          process.exit(1);
+        }
       });
 
-      // Force shutdown if cleanup takes too long
       setTimeout(() => {
-        console.error('[Server] Could not close connections in time, forcefully shutting down');
+        logger.error('[Server] Graceful shutdown timed out. Forcing shutdown.');
         process.exit(1);
       }, 10000);
     };
@@ -36,7 +42,7 @@ const startServer = async () => {
     process.on('SIGTERM', () => handleShutdown('SIGTERM'));
     process.on('SIGINT', () => handleShutdown('SIGINT'));
   } catch (error) {
-    console.error('[Server] Failed to start backend server:', error);
+    logger.fatal({ err: error }, '[Server] Critical startup failure');
     process.exit(1);
   }
 };

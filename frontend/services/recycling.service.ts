@@ -1,34 +1,32 @@
-import { delay } from '@/lib/utils'
-import { mockRecyclingRequests } from '@/mock'
-import type { RecyclingRequest } from '@/types'
-
-const requests: RecyclingRequest[] = [...mockRecyclingRequests]
+import { apiClient } from '@/lib/api/client';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import type { RecyclingRequest } from '@/types';
 
 export const recyclingService = {
-  async getRequests(customerId: string): Promise<RecyclingRequest[]> {
-    await delay(400)
-    return requests.filter(r => r.customerId === customerId)
+  async getRequests(_customerId?: string): Promise<RecyclingRequest[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.customer.recycle);
+      return res.data || [];
+    } catch {
+      return [];
+    }
   },
 
   async createRequest(data: Partial<RecyclingRequest>): Promise<RecyclingRequest> {
-    await delay(800)
-    const req: RecyclingRequest = {
-      id: 'rec-' + Date.now().toString(36).toUpperCase(),
-      customerId: 'cust-1',
-      materials: data.materials ?? [],
-      addressId: data.addressId ?? 'addr-1',
-      address: data.address!,
-      scheduledDate: data.scheduledDate ?? '',
-      scheduledTimeSlot: data.scheduledTimeSlot ?? '',
-      status: 'SCHEDULED',
-      createdAt: new Date().toISOString(),
-    }
-    requests.unshift(req)
-    return req
+    const res = await apiClient.post(API_ENDPOINTS.customer.recycleRequest, {
+      addressId: data.addressId,
+      materials: data.materials || ['Paper', 'Plastic'],
+      estimatedWeightKg: 10,
+    });
+    return res.data;
   },
 
   async getAllForAdmin(): Promise<RecyclingRequest[]> {
-    await delay(400)
-    return requests
+    try {
+      const res = await apiClient.get('/recycling/admin');
+      return res.data || [];
+    } catch {
+      return [];
+    }
   },
-}
+};

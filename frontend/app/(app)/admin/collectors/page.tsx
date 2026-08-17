@@ -119,7 +119,7 @@ export default function AdminCollectorsPage() {
                 <td className="p-4 text-amber-400 font-bold">⭐ {col.rating}</td>
                 <td className="p-4 text-slate-300">{col.totalPickups}</td>
                 <td className="p-4">
-                  <Badge variant={col.isOnline ? 'success' : 'secondary'}>
+                  <Badge variant={col.isOnline ? 'success' : 'neutral'}>
                     {col.isOnline ? 'ONLINE' : 'OFFLINE'}
                   </Badge>
                 </td>

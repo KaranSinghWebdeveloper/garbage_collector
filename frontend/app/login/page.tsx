@@ -2,15 +2,16 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { authService } from '@/services'
+import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/config/constants'
-import { Card, Input, Button, Badge } from '@/components/ui'
+import { Card, Input, Button } from '@/components/ui'
 import { Leaf, ArrowRight, ShieldCheck } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
+  const { login } = useAuth()
   const [email, setEmail] = useState('customer@example.com')
-  const [password, setPassword] = useState('demo123')
+  const [password, setPassword] = useState('Password123!')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -19,12 +20,12 @@ export default function LoginPage() {
     setError('')
     try {
       const targetEmail = overrideEmail || email
-      const user = await authService.login(targetEmail, password)
+      const user = await login(targetEmail, password)
       if (user.role === 'CUSTOMER') router.push(ROUTES.app)
       else if (user.role === 'COLLECTOR') router.push(ROUTES.collector)
       else if (user.role === 'ADMIN') router.push(ROUTES.admin)
     } catch (err: any) {
-      setError(err.message || 'Login failed')
+      setError(err.message || 'Invalid credentials or connection error')
     } finally {
       setIsLoading(false)
     }
@@ -47,23 +48,35 @@ export default function LoginPage() {
         {/* Demo Fast Logins Notice */}
         <Card className="p-4 bg-brand-50 border-brand-200">
           <div className="text-xs font-bold text-brand-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-brand-600" /> Fast Role Switch (Demo Mode)
+            <ShieldCheck className="w-4 h-4 text-brand-600" /> Fast Role Switch (Demo Accounts)
           </div>
           <div className="grid grid-cols-3 gap-2">
             <button
-              onClick={() => handleLogin('customer@example.com')}
+              onClick={() => {
+                setEmail('customer@example.com')
+                setPassword('Password123!')
+                handleLogin('customer@example.com')
+              }}
               className="px-2 py-1.5 bg-white border border-brand-200 rounded-lg text-xs font-bold text-brand-800 hover:bg-brand-100 transition-colors"
             >
               Customer
             </button>
             <button
-              onClick={() => handleLogin('collector@example.com')}
+              onClick={() => {
+                setEmail('collector@example.com')
+                setPassword('Password123!')
+                handleLogin('collector@example.com')
+              }}
               className="px-2 py-1.5 bg-white border border-brand-200 rounded-lg text-xs font-bold text-brand-800 hover:bg-brand-100 transition-colors"
             >
               Collector
             </button>
             <button
-              onClick={() => handleLogin('admin@example.com')}
+              onClick={() => {
+                setEmail('admin@example.com')
+                setPassword('Password123!')
+                handleLogin('admin@example.com')
+              }}
               className="px-2 py-1.5 bg-white border border-brand-200 rounded-lg text-xs font-bold text-brand-800 hover:bg-brand-100 transition-colors"
             >
               Admin

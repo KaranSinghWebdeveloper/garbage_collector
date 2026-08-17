@@ -80,6 +80,8 @@ export interface Address {
   isDefault: boolean
 }
 
+export type { LocationData } from '../components/ui/LocationPicker'
+
 // ── Customer ─────────────────────────────────────────────────
 export interface Customer extends User {
   role: 'CUSTOMER'
