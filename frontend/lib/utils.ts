@@ -30,6 +30,30 @@ export function formatRelativeTime(date: string | Date): string {
   return formatDistanceToNow(new Date(date), { addSuffix: true })
 }
 
+// ── Address & String Helpers ──────────────────────────────
+export function formatAddressString(addr: any): string {
+  if (!addr) return 'Doorstep Location'
+  if (typeof addr === 'string') return addr
+  if (typeof addr === 'object') {
+    const parts = [
+      addr.address_line_1 || addr.line1 || addr.addressLine1,
+      addr.address_line_2 || addr.line2 || addr.addressLine2,
+      addr.landmark,
+      addr.city,
+      addr.postal_code || addr.pincode,
+    ].filter(Boolean)
+    return parts.length > 0 ? parts.join(', ') : 'Doorstep Location'
+  }
+  return String(addr)
+}
+
+export function getInitials(name: string): string {
+  if (!name) return 'U'
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
 // ── Status helpers ─────────────────────────────────────────
 export function getPickupStatusColor(status: string): string {
   const map: Record<string, string> = {
@@ -51,7 +75,7 @@ export function getPickupStatusLabel(status: string): string {
     PENDING:    'Pending',
     ASSIGNED:   'Assigned',
     ACCEPTED:   'Accepted',
-    ON_THE_WAY: 'On the Way',
+    ON_THE_WAY: 'On The Way',
     ARRIVED:    'Arrived',
     COLLECTING: 'Collecting',
     COMPLETED:  'Completed',
@@ -59,84 +83,4 @@ export function getPickupStatusLabel(status: string): string {
     MISSED:     'Missed',
   }
   return map[status] ?? status
-}
-
-export function getSubscriptionStatusColor(status: string): string {
-  const map: Record<string, string> = {
-    ACTIVE:        'bg-green-100 text-green-800',
-    PAUSED:        'bg-amber-100 text-amber-800',
-    CANCELLED:     'bg-red-100 text-red-800',
-    EXPIRED:       'bg-gray-100 text-gray-600',
-    PAYMENT_FAILED:'bg-red-100 text-red-800',
-  }
-  return map[status] ?? 'bg-gray-100 text-gray-600'
-}
-
-// ── Waste category helpers ─────────────────────────────────
-export function getWasteIcon(category: string): string {
-  const map: Record<string, string> = {
-    MIXED:    '🗑️',
-    DRY:      '📦',
-    WET:      '🥬',
-    PLASTIC:  '🧴',
-    PAPER:    '📄',
-    CARDBOARD:'📦',
-    METAL:    '🔧',
-    GLASS:    '🍾',
-    EWASTE:   '💻',
-    OTHER:    '📋',
-  }
-  return map[category] ?? '🗑️'
-}
-
-export function getWasteLabel(category: string): string {
-  const map: Record<string, string> = {
-    MIXED:    'Mixed Waste',
-    DRY:      'Dry Waste',
-    WET:      'Wet Waste',
-    PLASTIC:  'Plastic',
-    PAPER:    'Paper',
-    CARDBOARD:'Cardboard',
-    METAL:    'Metal',
-    GLASS:    'Glass',
-    EWASTE:   'E-Waste',
-    OTHER:    'Other',
-  }
-  return map[category] ?? category
-}
-
-// ── Quantity helpers ───────────────────────────────────────
-export function getQuantityLabel(quantity: string): string {
-  const map: Record<string, string> = {
-    SMALL:  'Small (~5 kg)',
-    MEDIUM: 'Medium (~15 kg)',
-    LARGE:  'Large (~30+ kg)',
-  }
-  return map[quantity] ?? quantity
-}
-
-// ── ID generators ──────────────────────────────────────────
-export function generateId(): string {
-  return Math.random().toString(36).slice(2, 11).toUpperCase()
-}
-
-// ── Delay (mock async) ─────────────────────────────────────
-export function delay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-// ── Initials ───────────────────────────────────────────────
-export function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .map(n => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
-
-// ── Truncate ───────────────────────────────────────────────
-export function truncate(str: string, length: number): string {
-  if (str.length <= length) return str
-  return str.slice(0, length) + '...'
 }

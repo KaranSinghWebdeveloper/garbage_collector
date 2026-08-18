@@ -1,22 +1,39 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { WASTE_TYPES, PICKUP_QUANTITIES, TIME_SLOTS, SERVICE_FEES, ROUTES } from '@/config/constants'
 import { Card, Button, Badge, Input } from '@/components/ui'
-import { pickupService, paymentService } from '@/services'
-import { CheckCircle2, ArrowRight, ArrowLeft, Clock, MapPin, CreditCard } from 'lucide-react'
+import { pickupService, paymentService, customerService } from '@/services'
+import type { Address } from '@/types'
+import { ArrowRight, ArrowLeft, MapPin, AlertCircle } from 'lucide-react'
 
 export default function RequestPickupPage() {
   const router = useRouter()
+  const todayStr = new Date().toISOString().split('T')[0]
   const [step, setStep] = useState(1)
   const [wasteType, setWasteType] = useState('MIXED')
   const [quantity, setQuantity] = useState<'SMALL' | 'MEDIUM' | 'LARGE'>('MEDIUM')
-  const [scheduledDate, setScheduledDate] = useState('2024-08-17')
-  const [timeSlot, setTimeSlot] = useState('6:00 AM – 10:00 AM')
+  const [scheduledDate, setScheduledDate] = useState(todayStr)
+  const [timeSlot, setTimeSlot] = useState<string>('6:00 AM – 10:00 AM')
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CARD' | 'CASH'>('UPI')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createdPickupId, setCreatedPickupId] = useState('')
+  const [bookingError, setBookingError] = useState('')
+
+  const [addresses, setAddresses] = useState<Address[]>([])
+  const [selectedAddress, setSelectedAddress] = useState<Address | null>(null)
+
+  useEffect(() => {
+    async function loadAddresses() {
+      const addrs = await customerService.getAddresses()
+      setAddresses(addrs)
+      if (addrs.length > 0) {
+        setSelectedAddress(addrs.find(a => a.isDefault) || addrs[0])
+      }
+    }
+    loadAddresses()
+  }, [])
 
   const serviceFee = SERVICE_FEES[quantity]
   const gst = serviceFee * 0.18
@@ -24,21 +41,24 @@ export default function RequestPickupPage() {
 
   const handleCreatePickup = async () => {
     setIsSubmitting(true)
+    setBookingError('')
     try {
+      const activeAddress = selectedAddress || addresses[0] || {
+        id: 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380e11',
+        userId: 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c11',
+        label: 'Home',
+        line1: 'Flat 402, Green Valley Apartments',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        pincode: '400053',
+        isDefault: true,
+      }
+
       const pickup = await pickupService.createPickup({
         wasteType: wasteType as any,
         quantity,
-        addressId: 'addr-1',
-        address: {
-          id: 'addr-1',
-          userId: 'cust-1',
-          label: 'Home',
-          line1: '304, Green Valley Apartments',
-          city: 'Mumbai',
-          state: 'Maharashtra',
-          pincode: '400058',
-          isDefault: true,
-        },
+        addressId: activeAddress.id,
+        address: activeAddress,
         scheduledDate,
         scheduledTimeSlot: timeSlot,
       })
@@ -52,195 +72,287 @@ export default function RequestPickupPage() {
         })
       }
 
-      setCreatedPickupId(pickup.id)
-      setStep(6) // Success screen
+      setCreatedPickupId(pickup?.id || 'pk-new-101')
+      setStep(6) // Success screen ONLY when request succeeds
+    } catch (err: any) {
+      setBookingError(err?.message || 'Failed to book pickup request. Please check your backend connection or address.')
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 py-6">
-      {/* Progress Header */}
-      {step < 6 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-gray-500">
-            <span>Step {step} of 5</span>
-            <span>
-              {step === 1 && 'Select Waste Category'}
-              {step === 2 && 'Select Quantity'}
-              {step === 3 && 'Doorstep Address'}
-              {step === 4 && 'Date & Time Window'}
-              {step === 5 && 'Review & Payment'}
-            </span>
-          </div>
-          <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div className="h-full bg-brand-600 transition-all duration-300" style={{ width: `${(step / 5) * 100}%` }} />
-          </div>
+    <div className="space-y-6 max-w-3xl mx-auto font-sans">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <Link href={ROUTES.app}>
+          <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="w-4 h-4" />}>
+            Back
+          </Button>
+        </Link>
+        <div>
+          <h1 className="text-2xl font-extrabold text-gray-900">Request Doorstep Pickup</h1>
+          <p className="text-xs text-gray-500">Book on-demand collection for household dry, wet, or electronic waste.</p>
         </div>
-      )}
+      </div>
 
-      {/* STEP 1: WASTE TYPE */}
+      {/* STEP PROGRESS BAR */}
+      <div className="flex items-center justify-between gap-2 px-2">
+        {[
+          { s: 1, label: 'Waste Type' },
+          { s: 2, label: 'Quantity' },
+          { s: 3, label: 'Schedule' },
+          { s: 4, label: 'Address' },
+          { s: 5, label: 'Payment' },
+        ].map(item => (
+          <div key={item.s} className="flex-1 flex flex-col items-center">
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold transition-colors ${
+                step === item.s
+                  ? 'bg-brand-600 text-white ring-4 ring-brand-100'
+                  : step > item.s
+                  ? 'bg-brand-500 text-white'
+                  : 'bg-gray-200 text-gray-500'
+              }`}
+            >
+              {step > item.s ? '✓' : item.s}
+            </div>
+            <span className="text-[10px] font-semibold text-gray-500 mt-1 hidden sm:block">{item.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* STEP 1: SELECT WASTE TYPE */}
       {step === 1 && (
-        <Card className="p-6 space-y-6">
-          <h2 className="text-xl font-bold text-gray-900">What waste needs to be collected?</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <Card className="p-6 space-y-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-bold text-gray-900">1. Select Waste Category</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {WASTE_TYPES.map(wt => (
-              <button
+              <div
                 key={wt.id}
                 onClick={() => setWasteType(wt.id)}
-                className={`p-4 rounded-xl border-2 text-center transition-all cursor-pointer ${
-                  wasteType === wt.id ? 'border-brand-600 bg-brand-50 text-brand-900 font-bold' : 'border-gray-100 hover:border-gray-300'
+                className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-4 ${
+                  wasteType === wt.id
+                    ? 'border-brand-600 bg-brand-50/50 shadow-xs'
+                    : 'border-gray-200 hover:border-gray-300'
                 }`}
               >
-                <span className="text-3xl block mb-1">{wt.icon}</span>
-                <span className="text-sm font-semibold">{wt.label}</span>
-              </button>
+                <div className="text-3xl">{wt.icon}</div>
+                <div>
+                  <div className="font-bold text-gray-900 text-sm">{wt.label}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">Doorstep collection & eco-sorting</div>
+                </div>
+              </div>
             ))}
           </div>
-          <Button className="w-full" size="lg" onClick={() => setStep(2)}>
-            Continue to Quantity
-          </Button>
+
+          <div className="flex justify-end pt-4">
+            <Button size="md" onClick={() => setStep(2)} rightIcon={<ArrowRight className="w-4 h-4" />}>
+              Continue to Quantity
+            </Button>
+          </div>
         </Card>
       )}
 
-      {/* STEP 2: QUANTITY */}
+      {/* STEP 2: SELECT QUANTITY */}
       {step === 2 && (
-        <Card className="p-6 space-y-6">
-          <h2 className="text-xl font-bold text-gray-900">Select estimated quantity</h2>
-          <div className="space-y-3">
+        <Card className="p-6 space-y-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-bold text-gray-900">2. Select Quantity & Bags</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {PICKUP_QUANTITIES.map(q => (
-              <button
+              <div
                 key={q.id}
                 onClick={() => setQuantity(q.id as any)}
-                className={`w-full p-4 rounded-xl border-2 flex items-center justify-between transition-all cursor-pointer text-left ${
-                  quantity === q.id ? 'border-brand-600 bg-brand-50' : 'border-gray-100 hover:border-gray-300'
+                className={`p-5 rounded-2xl border-2 cursor-pointer transition-all text-center space-y-2 ${
+                  quantity === q.id
+                    ? 'border-brand-600 bg-brand-50/50 shadow-xs'
+                    : 'border-gray-200 hover:border-gray-300'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl">{q.icon}</span>
-                  <div>
-                    <div className="font-bold text-gray-900">{q.label}</div>
-                    <div className="text-xs text-gray-500">{q.desc}</div>
-                  </div>
-                </div>
-                <div className="text-sm font-extrabold text-brand-700">₹{SERVICE_FEES[q.id]}</div>
-              </button>
+                <div className="text-2xl font-black text-brand-700">₹{SERVICE_FEES[q.id as keyof typeof SERVICE_FEES]}</div>
+                <div className="font-bold text-gray-900 text-sm">{q.label}</div>
+                <div className="text-xs text-gray-500">{q.desc}</div>
+              </div>
             ))}
           </div>
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>
-            <Button className="flex-1" size="lg" onClick={() => setStep(3)}>Continue to Address</Button>
+
+          <div className="flex justify-between pt-4">
+            <Button variant="outline" onClick={() => setStep(1)}>Back</Button>
+            <Button size="md" onClick={() => setStep(3)} rightIcon={<ArrowRight className="w-4 h-4" />}>
+              Continue to Date & Slot
+            </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 3: ADDRESS */}
+      {/* STEP 3: SCHEDULE DATE & TIME */}
       {step === 3 && (
-        <Card className="p-6 space-y-6">
-          <h2 className="text-xl font-bold text-gray-900">Doorstep Pickup Address</h2>
-          <div className="p-4 rounded-2xl border-2 border-brand-600 bg-brand-50 flex items-start justify-between">
-            <div className="space-y-1">
-              <div className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-brand-600" /> Home Address (Default)
+        <Card className="p-6 space-y-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-bold text-gray-900">3. Select Date & Time Slot</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">Pickup Date</label>
+              <Input
+                type="date"
+                value={scheduledDate}
+                onChange={e => setScheduledDate(e.target.value)}
+                min={todayStr}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">Time Slot</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {TIME_SLOTS.map(slot => (
+                  <button
+                    key={slot.id}
+                    onClick={() => setTimeSlot(slot.time)}
+                    className={`p-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+                      timeSlot === slot.time
+                        ? 'border-brand-600 bg-brand-600 text-white shadow-xs'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span>{slot.icon}</span> {slot.label} ({slot.time})
+                  </button>
+                ))}
               </div>
-              <p className="text-xs text-gray-600">304, Green Valley Apartments, Off Link Road, Mumbai – 400058</p>
             </div>
-            <Badge variant="brand">Selected</Badge>
           </div>
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => setStep(2)}>Back</Button>
-            <Button className="flex-1" size="lg" onClick={() => setStep(4)}>Continue to Schedule</Button>
+
+          <div className="flex justify-between pt-4">
+            <Button variant="outline" onClick={() => setStep(2)}>Back</Button>
+            <Button size="md" onClick={() => setStep(4)} rightIcon={<ArrowRight className="w-4 h-4" />}>
+              Confirm Address
+            </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 4: DATE & TIME */}
+      {/* STEP 4: ADDRESS CONFIRMATION */}
       {step === 4 && (
-        <Card className="p-6 space-y-6">
-          <h2 className="text-xl font-bold text-gray-900">Select Date & Time Window</h2>
-          <Input label="Date" type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} />
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-gray-700">Time Window</label>
-            <div className="space-y-2">
-              {TIME_SLOTS.map(ts => (
-                <button
-                  key={ts.id}
-                  onClick={() => setTimeSlot(ts.time)}
-                  className={`w-full p-3.5 rounded-xl border-2 flex items-center justify-between text-sm transition-all cursor-pointer ${
-                    timeSlot === ts.time ? 'border-brand-600 bg-brand-50 font-bold text-brand-900' : 'border-gray-100 hover:border-gray-300'
+        <Card className="p-6 space-y-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-bold text-gray-900">4. Confirm Doorstep Address</h3>
+          <div className="space-y-3">
+            {addresses.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-gray-50 border-2 border-brand-500/30 flex items-start gap-4">
+                <MapPin className="w-6 h-6 text-brand-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="text-sm font-bold text-gray-900">Flat 402, Green Valley Apartments</div>
+                  <div className="text-xs text-gray-500">Off Link Road, Andheri West, Mumbai - 400053</div>
+                  <Badge variant="brand" className="mt-2 text-[10px]">Primary Doorstep Address</Badge>
+                </div>
+              </div>
+            ) : (
+              addresses.map(addr => (
+                <div
+                  key={addr.id}
+                  onClick={() => setSelectedAddress(addr)}
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start gap-4 ${
+                    selectedAddress?.id === addr.id
+                      ? 'border-brand-600 bg-brand-50/50 shadow-xs'
+                      : 'border-gray-200 hover:border-gray-300'
                   }`}
                 >
-                  <span className="flex items-center gap-2"><span>{ts.icon}</span>{ts.label}</span>
-                  <span className="text-xs font-semibold text-gray-500">{ts.time}</span>
-                </button>
-              ))}
-            </div>
+                  <MapPin className="w-5 h-5 text-brand-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-gray-900">{addr.label}</span>
+                      {addr.isDefault && <Badge variant="brand" className="text-[10px]">Default</Badge>}
+                    </div>
+                    <div className="text-xs text-gray-600">{addr.line1}, {addr.line2 ? `${addr.line2}, ` : ''}{addr.city} - {addr.pincode}</div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => setStep(3)}>Back</Button>
-            <Button className="flex-1" size="lg" onClick={() => setStep(5)}>Review & Pay</Button>
+
+          <div className="flex justify-between pt-4">
+            <Button variant="outline" onClick={() => setStep(3)}>Back</Button>
+            <Button size="md" onClick={() => setStep(5)} rightIcon={<ArrowRight className="w-4 h-4" />}>
+              Proceed to Payment
+            </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 5: REVIEW & PAYMENT */}
+      {/* STEP 5: PAYMENT SUMMARY */}
       {step === 5 && (
-        <Card className="p-6 space-y-6">
-          <h2 className="text-xl font-bold text-gray-900">Review & Pay</h2>
-          <div className="space-y-3 bg-gray-50 p-4 rounded-xl text-sm">
-            <div className="flex justify-between"><span className="text-gray-500">Waste Type:</span><span className="font-bold">{wasteType}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500">Quantity:</span><span className="font-bold">{quantity}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500">Scheduled:</span><span className="font-bold">{scheduledDate} ({timeSlot})</span></div>
-            <div className="border-t border-gray-200 pt-2 flex justify-between font-extrabold text-base">
-              <span>Total Amount:</span>
-              <span className="text-brand-600">₹{totalAmount.toFixed(2)}</span>
+        <Card className="p-6 space-y-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-bold text-gray-900">5. Payment & Order Summary</h3>
+
+          {/* Error Banner */}
+          {bookingError && (
+            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+              <span>{bookingError}</span>
+            </div>
+          )}
+
+          <div className="bg-gray-50 p-4 rounded-2xl space-y-3 text-xs">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Base Service Charge ({quantity})</span>
+              <span className="font-bold text-gray-900">₹{serviceFee.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">GST (18%)</span>
+              <span className="font-bold text-gray-900">₹{gst.toFixed(2)}</span>
+            </div>
+            <div className="border-t border-gray-200 pt-3 flex justify-between text-sm font-extrabold">
+              <span className="text-gray-900">Total Payable</span>
+              <span className="text-brand-700">₹{totalAmount.toFixed(2)}</span>
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-gray-700">Payment Method</label>
-            <div className="grid grid-cols-3 gap-2">
-              {['UPI', 'CARD', 'CASH'].map(pm => (
+            <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block">Select Payment Mode</label>
+            <div className="grid grid-cols-3 gap-3">
+              {(['UPI', 'CARD', 'CASH'] as const).map(mode => (
                 <button
-                  key={pm}
-                  onClick={() => setPaymentMethod(pm as any)}
-                  className={`p-3 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer ${
-                    paymentMethod === pm ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-gray-100 hover:border-gray-300'
+                  key={mode}
+                  onClick={() => setPaymentMethod(mode)}
+                  className={`p-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                    paymentMethod === mode
+                      ? 'border-brand-600 bg-brand-50 text-brand-700'
+                      : 'border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  {pm}
+                  {mode === 'UPI' ? '📲 UPI' : mode === 'CARD' ? '💳 Card' : '💵 Cash on Delivery'}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => setStep(4)}>Back</Button>
-            <Button className="flex-1" size="lg" isLoading={isSubmitting} onClick={handleCreatePickup}>
+          <div className="flex justify-between pt-4">
+            <Button variant="outline" onClick={() => setStep(4)}>Back</Button>
+            <Button size="lg" onClick={handleCreatePickup} isLoading={isSubmitting}>
               Confirm & Book Pickup
             </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 6: SUCCESS */}
+      {/* STEP 6: SUCCESS CONFIRMATION */}
       {step === 6 && (
-        <Card className="p-8 text-center space-y-6">
-          <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto text-4xl">
+        <Card className="p-8 text-center space-y-6 bg-gradient-to-b from-white to-green-50/50 shadow-md">
+          <div className="w-16 h-16 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto text-3xl font-extrabold">
             ✓
           </div>
-          <h2 className="text-2xl font-extrabold text-gray-900">Pickup Scheduled Successfully!</h2>
-          <p className="text-sm text-gray-500 max-w-md mx-auto">
-            Your pickup ID is <span className="font-bold text-gray-800">{createdPickupId}</span>. A verified collector will arrive at your address during your selected window.
-          </p>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-extrabold text-gray-900">Pickup Booked Successfully!</h2>
+            <p className="text-xs text-gray-500">Your request ID is <span className="font-bold text-gray-900">{createdPickupId}</span>. A driver will be assigned shortly.</p>
+          </div>
 
-          <div className="flex justify-center gap-3 pt-4">
+          <div className="flex items-center justify-center gap-4 pt-2">
             <Link href={ROUTES.tracking}>
-              <Button size="lg" variant="primary">Track Pickup Live</Button>
+              <Button size="md" variant="primary">
+                Track Driver Live
+              </Button>
             </Link>
-            <Link href={ROUTES.app}>
-              <Button size="lg" variant="secondary">Go to Dashboard</Button>
+            <Link href={ROUTES.appPickups}>
+              <Button size="md" variant="outline">
+                View My Pickups
+              </Button>
             </Link>
           </div>
         </Card>

@@ -1,29 +1,38 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { dashboardService, subscriptionService } from '@/services'
+import { dashboardService, subscriptionService, collectorService } from '@/services'
+import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/config/constants'
 import { Card, Button, Badge } from '@/components/ui'
+import { formatAddressString } from '@/lib/utils'
 import type { CollectorDashboardStats, DailySubscriptionTask } from '@/types'
-import { Truck, CheckCircle2, MapPin, Navigation, Clock, ShieldCheck, RefreshCw } from 'lucide-react'
+import { CheckCircle2, MapPin, Navigation, Clock, ShieldCheck, RefreshCw, UserCheck } from 'lucide-react'
 
 export default function CollectorDashboardPage() {
+  const { user } = useAuth()
   const [stats, setStats] = useState<CollectorDashboardStats | null>(null)
   const [radiusKm, setRadiusKm] = useState<number>(10)
   const [weeklyOffDay, setWeeklyOffDay] = useState<string>('Wednesday')
   const [dailyTasks, setDailyTasks] = useState<DailySubscriptionTask[]>([])
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
   const loadData = async () => {
-    const s = await dashboardService.getCollectorStats('col-1')
-    const r = await subscriptionService.getOperatingRadius()
-    const off = await subscriptionService.getWeeklyOffDay()
-    const tasks = await subscriptionService.getDailySubscriptionTasks(r)
-    setStats(s)
-    setRadiusKm(r)
-    setWeeklyOffDay(off)
-    setDailyTasks(tasks)
+    setIsLoading(true)
+    try {
+      const s = await dashboardService.getCollectorStats('col-1')
+      const r = await subscriptionService.getOperatingRadius()
+      const off = await subscriptionService.getWeeklyOffDay()
+      const tasks = await subscriptionService.getDailySubscriptionTasks(r)
+      setStats(s)
+      setRadiusKm(r)
+      setWeeklyOffDay(off)
+      setDailyTasks(tasks)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -33,11 +42,12 @@ export default function CollectorDashboardPage() {
   const handleCompleteDailyTask = async (taskId: string, customerName: string) => {
     setIsSubmitting(taskId)
     try {
-      await subscriptionService.completeDailyTask(taskId, 'Ramesh Kumar')
+      const collectorName = user?.name || 'Ramesh Kumar'
+      await subscriptionService.completeDailyTask(taskId, collectorName)
       setDailyTasks(prev =>
         prev.map(t =>
           t.id === taskId
-            ? { ...t, status: 'COMPLETED', completedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), completedByCollectorName: 'Ramesh Kumar' }
+            ? { ...t, status: 'COMPLETED', completedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), completedByCollectorName: collectorName }
             : t
         )
       )
@@ -48,14 +58,23 @@ export default function CollectorDashboardPage() {
     }
   }
 
-  if (!stats) return <div className="p-8 text-center text-gray-500 font-semibold">Loading collector dashboard...</div>
-
+  const driverName = user?.name || 'Ramesh'
   const completedCount = dailyTasks.filter(t => t.status === 'COMPLETED').length
   const pendingCount = dailyTasks.filter(t => t.status === 'PENDING').length
+  const todayEarnings = (stats?.todayEarnings ?? 0) + (completedCount * 45)
+
+  if (isLoading && !stats) {
+    return (
+      <div className="p-12 text-center space-y-3">
+        <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
+        <div className="text-sm text-gray-500 font-semibold">Loading collector dashboard & route tasks...</div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Notification Toast */}
+    <div className="space-y-6 max-w-5xl mx-auto pb-12 font-sans">
+      {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-20 right-4 z-50 bg-brand-700 text-white px-5 py-3 rounded-xl shadow-xl font-bold flex items-center gap-2 text-sm animate-bounce">
           <CheckCircle2 className="w-5 h-5 text-green-300" />
@@ -63,45 +82,53 @@ export default function CollectorDashboardPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+      {/* Driver Greeting Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-gray-900">Good morning, Ramesh 🚛</h1>
-            <Badge variant="success">ONLINE</Badge>
+            <h1 className="text-2xl font-extrabold text-gray-900">Good day, {driverName} 🚛</h1>
+            <Badge variant="success">DUTY ONLINE</Badge>
           </div>
           <p className="text-xs text-gray-500 flex items-center gap-1.5 mt-1">
-            <ShieldCheck className="w-4 h-4 text-brand-600" /> Verified Collector · Andheri West Fleet
+            <ShieldCheck className="w-4 h-4 text-brand-600" /> Verified Collector · Fleet Area Coverage
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-brand-50 px-4 py-2 rounded-xl border border-brand-200 text-xs font-bold text-brand-900">
-          <MapPin className="w-4 h-4 text-brand-600" />
-          <span>Assigned Area Radius: <span className="text-brand-700 text-sm font-extrabold">{radiusKm} km</span></span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 bg-brand-50 px-4 py-2 rounded-xl border border-brand-200 text-xs font-bold text-brand-900">
+            <MapPin className="w-4 h-4 text-brand-600" />
+            <span>Area Radius: <span className="text-brand-700 text-sm font-extrabold">{radiusKm} km</span></span>
+          </div>
+
+          <Link href={ROUTES.collectorProfile}>
+            <Button variant="outline" size="sm" leftIcon={<UserCheck className="w-4 h-4" />}>
+              Profile Settings
+            </Button>
+          </Link>
         </div>
       </div>
 
-      {/* Stats Cards */}
+      {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="p-4 text-center">
+        <Card className="p-4 text-center border border-gray-200">
           <div className="text-2xl font-extrabold text-gray-900">{dailyTasks.length}</div>
-          <div className="text-xs text-gray-500 font-semibold mt-1">Daily Plan Tasks (&le;{radiusKm}km)</div>
+          <div className="text-xs text-gray-500 font-semibold mt-1">Total Plan Tasks (&le;{radiusKm}km)</div>
         </Card>
         <Card className="p-4 text-center bg-green-50 border-green-200">
           <div className="text-2xl font-extrabold text-green-700">{completedCount}</div>
-          <div className="text-xs text-green-800 font-semibold mt-1">Completed Today</div>
+          <div className="text-xs text-green-800 font-semibold mt-1">Completed Pickups</div>
         </Card>
         <Card className="p-4 text-center bg-amber-50 border-amber-200">
           <div className="text-2xl font-extrabold text-amber-700">{pendingCount}</div>
-          <div className="text-xs text-amber-800 font-semibold mt-1">Pending Pickups</div>
+          <div className="text-xs text-amber-800 font-semibold mt-1">Pending Doorsteps</div>
         </Card>
         <Card className="p-4 text-center bg-brand-50 border-brand-200">
-          <div className="text-2xl font-extrabold text-brand-700">₹{stats.todayEarnings + (completedCount * 45)}</div>
-          <div className="text-xs text-brand-800 font-semibold mt-1">Today's Total Earnings</div>
+          <div className="text-2xl font-extrabold text-brand-700">₹{todayEarnings}</div>
+          <div className="text-xs text-brand-800 font-semibold mt-1">Today's Earnings</div>
         </Card>
       </div>
 
-      {/* 📍 DAILY SUBSCRIPTION PLAN TASKS (GEOFENCED SECTION) */}
+      {/* 📍 DAILY SUBSCRIPTION PLAN TASKS */}
       <Card className="p-6 space-y-5 border-2 border-brand-500 bg-gradient-to-b from-white to-brand-50/20 shadow-md">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
           <div>
@@ -110,20 +137,20 @@ export default function CollectorDashboardPage() {
               <Badge variant="brand">{radiusKm} KM RADIUS</Badge>
             </div>
             <p className="text-xs text-gray-600 mt-1">
-              All active household daily subscription locations within <span className="font-bold text-gray-800">{radiusKm} km</span>. Any collector reaching the location can accept and mark complete.
+              Active household daily collection locations within <span className="font-bold text-gray-800">{radiusKm} km</span>. Accept and mark complete upon arrival.
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={loadData} leftIcon={<RefreshCw className="w-4 h-4" />}>
-            Refresh List
+            Refresh Tasks
           </Button>
         </div>
 
-        {/* Weekly Off-Day Notice (Managed by Admin) */}
+        {/* Weekly Off-Day Notice */}
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center justify-between font-medium">
           <span className="flex items-center gap-2">
             <span>🗓️</span>
             <span>
-              Weekly Off-Day Config: <strong className="text-amber-950 font-bold">{weeklyOffDay}</strong> is set as the Weekly Off-Day for all daily subscription plans (Managed by Admin).
+              Weekly Off-Day Config: <strong className="text-amber-950 font-bold">{weeklyOffDay}</strong> is set as the Weekly Off-Day for all daily subscription plans.
             </span>
           </span>
           <Badge variant="warning" className="text-[10px] uppercase font-bold">
@@ -133,7 +160,7 @@ export default function CollectorDashboardPage() {
 
         {dailyTasks.length === 0 ? (
           <div className="p-8 text-center text-gray-500 text-sm">
-            No daily subscription households found within {radiusKm} km. Admin can increase the operating radius in Admin Dashboard.
+            No daily subscription households found within {radiusKm} km.
           </div>
         ) : (
           <div className="space-y-4">
@@ -157,7 +184,7 @@ export default function CollectorDashboardPage() {
 
                   <p className="text-xs text-gray-600 flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-brand-600 flex-shrink-0" />
-                    <span>{task.address}</span>
+                    <span>{formatAddressString(task.address)}</span>
                   </p>
 
                   <div className="flex items-center gap-4 text-xs text-gray-500 pt-0.5">
@@ -176,7 +203,7 @@ export default function CollectorDashboardPage() {
                         ✓ Completed Today
                       </Badge>
                       <div className="text-[11px] text-gray-500 font-semibold mt-1">
-                        at {task.completedAt} by {task.completedByCollectorName || 'Ramesh K.'}
+                        at {task.completedAt} by {task.completedByCollectorName || driverName}
                       </div>
                     </div>
                   ) : (
@@ -198,7 +225,7 @@ export default function CollectorDashboardPage() {
       </Card>
 
       {/* Next On-Demand Job Card */}
-      <Card className="p-6 space-y-4 border-l-4 border-l-brand-600 bg-white">
+      <Card className="p-6 space-y-4 border-l-4 border-l-brand-600 bg-white shadow-sm">
         <div className="flex items-center justify-between">
           <Badge variant="brand">ON-DEMAND SINGLE PICKUP</Badge>
           <span className="text-xs font-semibold text-gray-500">Slot: 8:00 AM – 10:00 AM</span>
@@ -206,7 +233,7 @@ export default function CollectorDashboardPage() {
         <div>
           <h3 className="text-lg font-bold text-gray-900">Priya Sharma (On-Demand)</h3>
           <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
-            <MapPin className="w-4 h-4 text-brand-600" /> 304, Green Valley Apartments, Off Link Road (1.2 km)
+            <MapPin className="w-4 h-4 text-brand-600" /> Flat 402, Green Valley Apartments, Off Link Road (1.2 km)
           </p>
           <div className="text-xs text-gray-500 mt-2">Waste Category: <span className="font-bold text-gray-800">Mixed Waste (Medium)</span></div>
         </div>

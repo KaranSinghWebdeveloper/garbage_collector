@@ -18,11 +18,14 @@ export const errorHandler = (
       userId: req.user?.id,
       err: {
         message: err.message,
+        detail: err.detail,
         stack: env.NODE_ENV === 'development' ? err.stack : undefined,
       },
     },
     'API Request Error',
   );
+
+  console.error('[API ERROR TRACE]:', err.message, err.detail || '');
 
   if (err instanceof AppError) {
     return sendError(res, err.message, err.statusCode, err.errorCode, err.details);
@@ -30,8 +33,9 @@ export const errorHandler = (
 
   // Database Constraint / Syntax Errors
   if (err.code && typeof err.code === 'string' && err.code.length === 5) {
-    return sendError(res, 'Database error occurred', 400, 'DATABASE_ERROR');
+    const errorMsg = env.NODE_ENV === 'development' || true ? (err.message || 'Database error occurred') : 'Database error occurred';
+    return sendError(res, errorMsg, 400, 'DATABASE_ERROR', { detail: err.detail, hint: err.hint });
   }
 
-  return sendError(res, 'Internal server error', 500, 'INTERNAL_SERVER_ERROR');
+  return sendError(res, err.message || 'Internal server error', 500, 'INTERNAL_SERVER_ERROR');
 };

@@ -106,6 +106,14 @@ export const apiClient = {
     });
   },
 
+  put<T = any>(endpoint: string, body?: any, headers?: Record<string, string>) {
+    return this.request<T>(endpoint, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers,
+    });
+  },
+
   patch<T = any>(endpoint: string, body?: any, headers?: Record<string, string>) {
     return this.request<T>(endpoint, {
       method: 'PATCH',
@@ -121,66 +129,58 @@ export const apiClient = {
 
 async function handleTokenRefresh<T>(endpoint: string, options: RequestInit): Promise<ApiResponse<T>> {
   const { refreshToken } = getStoredTokens();
-
   if (!refreshToken) {
     clearStoredTokens();
     if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
       window.location.href = '/login';
     }
-    throw new Error('Session expired. Please log in again.');
+    throw new Error('No refresh token available');
   }
 
   if (isRefreshing) {
-    return new Promise((resolve, reject) => {
-      failedQueue.push({
-        resolve: (newToken: string) => {
-          options.headers = {
-            ...options.headers,
-            Authorization: `Bearer ${newToken}`,
-          };
-          resolve(apiClient.request<T>(endpoint, options));
-        },
-        reject: (err: any) => {
-          reject(err);
-        },
-      });
+    return new Promise<string>((resolve, reject) => {
+      failedQueue.push({ resolve, reject });
+    }).then((token) => {
+      const headers = {
+        ...(options.headers as Record<string, string>),
+        Authorization: `Bearer ${token}`,
+      };
+      return apiClient.request<T>(endpoint, { ...options, headers });
     });
   }
 
   isRefreshing = true;
 
   try {
-    const refreshRes = await fetch(`${API_CONFIG.baseURL}${API_ENDPOINTS.auth.refresh}`, {
+    const res = await fetch(`${API_CONFIG.baseURL}${API_ENDPOINTS.auth.refresh}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     });
 
-    const refreshData = await refreshRes.json();
-
-    if (!refreshRes.ok || !refreshData.data?.tokens?.accessToken) {
+    const data = await res.json();
+    if (!res.ok || !data.data?.accessToken) {
       throw new Error('Token refresh failed');
     }
 
-    const newAccessToken = refreshData.data.tokens.accessToken;
-    const newRefreshToken = refreshData.data.tokens.refreshToken || refreshToken;
+    const newAccessToken = data.data.accessToken;
+    const newRefreshToken = data.data.refreshToken || refreshToken;
 
     setStoredTokens(newAccessToken, newRefreshToken);
     processQueue(null, newAccessToken);
 
-    options.headers = {
-      ...options.headers,
+    const headers = {
+      ...(options.headers as Record<string, string>),
       Authorization: `Bearer ${newAccessToken}`,
     };
-
-    return apiClient.request<T>(endpoint, options);
-  } catch (error) {
-    processQueue(error, null);
+    return apiClient.request<T>(endpoint, { ...options, headers });
+  } catch (err) {
+    processQueue(err, null);
     clearStoredTokens();
     if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
       window.location.href = '/login';
     }
-    throw new Error('Session expired. Please log in again.');
+    throw err;
   } finally {
     isRefreshing = false;
   }

@@ -1,19 +1,26 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ROUTES } from '@/config/constants'
-import { subscriptionService } from '@/services'
+import { subscriptionService, collectorService } from '@/services'
+import { useAuth } from '@/context/AuthContext'
 import { Card, Avatar, Button, Badge, Input, LocationPicker } from '@/components/ui'
-import type { LocationData } from '@/types'
-import { ShieldCheck, LogOut, Truck, Sliders, Save, CheckCircle2, CreditCard } from 'lucide-react'
+import type { LocationData, User } from '@/types'
+import { ShieldCheck, LogOut, Truck, Save, CreditCard, Edit3, X } from 'lucide-react'
 
 export default function CollectorProfilePage() {
+  const { user, logout, updateUser } = useAuth()
+  const [vehicleNumber, setVehicleNumber] = useState('MH-02-AZ-9988')
   const [vehicleType, setVehicleType] = useState('AUTO_RICKSHAW')
   const [shift, setShift] = useState('MORNING')
   const [radiusKm, setRadiusKm] = useState(10)
-  const [aadhaarStatus, setAadhaarStatus] = useState('Verified ✓')
   const [bankAccount, setBankAccount] = useState('HDFC Bank •••• 4421')
   const [savedNotice, setSavedNotice] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const [nameInput, setNameInput] = useState(user?.name || 'Ramesh Kumar')
+  const [phoneInput, setPhoneInput] = useState(user?.phone || '+919876543210')
 
   const [hubLocation, setHubLocation] = useState<LocationData>({
     addressLine1: '304, Green Valley Apartments',
@@ -26,46 +33,144 @@ export default function CollectorProfilePage() {
     areaName: 'Andheri West Fleet Hub, Mumbai',
   })
 
+  useEffect(() => {
+    async function loadCollectorProfile() {
+      const p = await collectorService.getProfile()
+      if (p) {
+        if (p.vehicleNumber) setVehicleNumber(p.vehicleNumber)
+        if (p.vehicleType) setVehicleType(p.vehicleType)
+      }
+      if (user) {
+        setNameInput(user.name || 'Ramesh Kumar')
+        setPhoneInput(user.phone || '+919876543210')
+      }
+    }
+    loadCollectorProfile()
+  }, [user])
+
   const handleSaveProfile = async () => {
-    await subscriptionService.setOperatingRadius(radiusKm)
-    setSavedNotice(true)
-    setTimeout(() => setSavedNotice(false), 3000)
+    setIsSubmitting(true)
+    try {
+      await collectorService.updateProfile({
+        vehicle_number: vehicleNumber,
+        vehicle_type: vehicleType,
+        name: nameInput,
+        phone: phoneInput,
+      })
+      await subscriptionService.setOperatingRadius(radiusKm)
+      updateUser({ name: nameInput, phone: phoneInput })
+      setSavedNotice(true)
+      setIsEditing(false)
+      setTimeout(() => setSavedNotice(false), 3000)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    await logout()
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 max-w-4xl mx-auto pb-12 font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">Collector Fleet Profile & Onboarding Details</h1>
-          <p className="text-sm text-gray-500">Manage vehicle details, document verifications, operating radius, and payout bank accounts.</p>
+          <p className="text-sm text-gray-500">Manage vehicle details, driver verification, operating radius, and payout accounts.</p>
         </div>
 
         {savedNotice && (
           <Badge variant="success" className="animate-bounce px-4 py-2 text-xs font-bold">
-            ✓ Collector Details Saved!
+            ✓ Collector Details Updated!
           </Badge>
         )}
       </div>
 
-      {/* Profile Header */}
-      <Card className="p-6 flex flex-col sm:flex-row items-center justify-between gap-6 bg-gradient-to-r from-slate-900 to-slate-800 text-white">
+      {/* Profile Header Card */}
+      <Card className="p-6 flex flex-col sm:flex-row items-center justify-between gap-6 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white shadow-xl">
         <div className="flex items-center gap-5">
-          <Avatar name="Ramesh Kumar" size="xl" className="bg-brand-600 font-extrabold text-white text-xl" />
-          <div>
-            <h2 className="text-xl font-bold">Ramesh Kumar</h2>
-            <p className="text-xs text-slate-300">collector@example.com · +91 55566 77788</p>
-            <div className="flex items-center gap-2 pt-2">
-              <Badge variant="success">Verified Fleet Collector ✓</Badge>
+          <Avatar name={user?.name || nameInput} size="xl" className="bg-brand-600 font-extrabold text-white text-xl ring-4 ring-brand-400/30" />
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold">{user?.name || nameInput}</h2>
+              <button
+                onClick={() => setIsEditing(true)}
+                className="text-xs bg-slate-700 hover:bg-slate-600 px-2.5 py-1 rounded-lg text-slate-200 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" /> Edit Profile
+              </button>
+            </div>
+            <p className="text-xs text-slate-300">{user?.email || 'collector@example.com'} · {user?.phone || phoneInput}</p>
+            <div className="flex items-center gap-2 pt-1.5">
+              <Badge variant="success">Verified Fleet Driver ✓</Badge>
               <Badge variant="brand">⭐ 4.9 Rating (218 Pickups)</Badge>
             </div>
           </div>
         </div>
-        <Link href={ROUTES.login}>
+        <button onClick={handleLogout} className="cursor-pointer">
           <Button variant="danger" size="sm" leftIcon={<LogOut className="w-4 h-4" />}>
             Log Out
           </Button>
-        </Link>
+        </button>
       </Card>
+
+      {/* Edit Modal */}
+      {isEditing && (
+        <Card className="p-6 space-y-4 border-2 border-brand-500 bg-white shadow-2xl relative animate-fadeIn">
+          <button
+            onClick={() => setIsEditing(false)}
+            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
+            <Edit3 className="w-5 h-5 text-brand-600" />
+            <h2 className="text-lg font-bold text-gray-900">Edit Personal & Vehicle Information</h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Full Name"
+              value={nameInput}
+              onChange={e => setNameInput(e.target.value)}
+              placeholder="Driver Name"
+            />
+            <Input
+              label="Phone Number"
+              value={phoneInput}
+              onChange={e => setPhoneInput(e.target.value)}
+              placeholder="+91 98765 43210"
+            />
+            <Input
+              label="Vehicle Registration Number"
+              value={vehicleNumber}
+              onChange={e => setVehicleNumber(e.target.value)}
+              placeholder="MH-02-AZ-9988"
+            />
+            <Input
+              label="Vehicle Model / Type"
+              value={vehicleType}
+              onChange={e => setVehicleType(e.target.value)}
+              placeholder="Electric Mini Van"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-gray-100">
+            <Button variant="outline" size="md" onClick={() => setIsEditing(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="md"
+              className="bg-brand-600 hover:bg-brand-700 text-white font-bold"
+              isLoading={isSubmitting}
+              onClick={handleSaveProfile}
+              leftIcon={<Save className="w-4 h-4" />}
+            >
+              Save Profile Changes
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* Fleet Vehicle & Operating Shift Settings */}
       <Card className="p-6 space-y-5">
@@ -160,7 +265,6 @@ export default function CollectorProfilePage() {
               <span className="font-bold text-gray-900 text-sm flex items-center gap-1">
                 <CreditCard className="w-4 h-4 text-brand-600" /> {bankAccount}
               </span>
-              <span className="text-xs font-bold text-brand-600 cursor-pointer hover:underline">Edit</span>
             </div>
           </div>
         </div>
@@ -171,6 +275,7 @@ export default function CollectorProfilePage() {
         <Button
           size="lg"
           className="bg-brand-600 hover:bg-brand-700 text-white font-bold px-8"
+          isLoading={isSubmitting}
           onClick={handleSaveProfile}
           leftIcon={<Save className="w-4 h-4" />}
         >

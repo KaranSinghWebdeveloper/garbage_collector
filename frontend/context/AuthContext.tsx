@@ -12,28 +12,37 @@ interface AuthContextType {
   register: (data: { name: string; email: string; phone: string; password: string }) => Promise<User>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
+  updateUser: (updatedUser: Partial<User>) => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<User | null>(() => authService.getCurrentUser())
   const [isLoading, setIsLoading] = useState(true)
 
   const refreshUser = async () => {
     const { accessToken } = getStoredTokens()
-    if (!accessToken) {
+    const storedUser = authService.getCurrentUser()
+
+    if (!accessToken && !storedUser) {
       setUser(null)
       setIsLoading(false)
       return
+    }
+
+    if (storedUser) {
+      setUser(storedUser)
     }
 
     try {
       const currentUser = await authService.me()
       setUser(currentUser)
     } catch {
-      clearStoredTokens()
-      setUser(null)
+      if (!storedUser) {
+        clearStoredTokens()
+        setUser(null)
+      }
     } finally {
       setIsLoading(false)
     }
@@ -75,6 +84,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const updateUser = (updatedUser: Partial<User>) => {
+    setUser(prev => {
+      if (!prev) return null
+      const merged = { ...prev, ...updatedUser }
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('demo_user', JSON.stringify(merged))
+      }
+      return merged
+    })
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -85,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register: handleRegister,
         logout: handleLogout,
         refreshUser,
+        updateUser,
       }}
     >
       {children}

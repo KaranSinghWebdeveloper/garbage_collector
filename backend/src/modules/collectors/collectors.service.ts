@@ -122,13 +122,17 @@ export class CollectorService {
     if (!pickup) throw new NotFoundError('Pickup job not found');
 
     const currentStatus = pickup.status;
+    if (currentStatus === targetStatus || ((currentStatus === 'COLLECTED' || currentStatus === 'COMPLETED') && (targetStatus === 'COLLECTED' || targetStatus === 'COMPLETED'))) {
+      return pickup;
+    }
+
     const allowed = ALLOWED_PICKUP_TRANSITIONS[currentStatus] || [];
     if (!allowed.includes(targetStatus)) {
       throw new ValidationError(`Invalid transition from '${currentStatus}' to '${targetStatus}'`);
     }
 
     const extra: any = {};
-    if (targetStatus === 'COLLECTED') {
+    if (targetStatus === 'COLLECTED' || targetStatus === 'COMPLETED') {
       extra.completed_at = new Date();
       extra.final_amount = pickup.estimated_amount || 50;
       await pool.query(

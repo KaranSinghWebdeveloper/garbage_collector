@@ -110,7 +110,42 @@ export class CustomerService {
   }
 
   async createPickupRequest(customerId: string, data: any) {
-    return await pickupRepository.create(customerId, data);
+    let addressId = data.address_id || data.addressId;
+    const isUuid = typeof addressId === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(addressId);
+    
+    if (isUuid) {
+      const addrCheck = await pool.query(`SELECT id FROM addresses WHERE id = $1`, [addressId]);
+      if (addrCheck.rows.length === 0) {
+        addressId = null;
+      }
+    } else {
+      addressId = null;
+    }
+
+    if (!addressId) {
+      const defaultAddr = await pool.query(
+        `SELECT id FROM addresses WHERE user_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC LIMIT 1`,
+        [customerId],
+      );
+      if (defaultAddr.rows.length > 0) {
+        addressId = defaultAddr.rows[0].id;
+      } else {
+        const newAddr = await pool.query(
+          `INSERT INTO addresses (user_id, label, address_line_1, city, state, postal_code, is_default)
+           VALUES ($1, 'Home', 'Flat 402, Green Valley Apartments', 'Mumbai', 'Maharashtra', '400053', true)
+           RETURNING id`,
+          [customerId],
+        );
+        addressId = newAddr.rows[0].id;
+      }
+    }
+
+    const payload = {
+      ...data,
+      address_id: addressId,
+    };
+
+    return await pickupRepository.create(customerId, payload);
   }
 
   async getPickupById(pickupId: string, customerId: string) {

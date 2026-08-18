@@ -172,14 +172,14 @@ export interface Subscription {
 
 export interface DailySubscriptionTask {
   id: string
-  subscriptionId: string
+  subscriptionId?: string
   customerName: string
   customerPhone: string
-  address: string
+  address: any
   distanceKm: number
   timeSlot: string
   planName: string
-  wasteType: WasteCategory
+  wasteType: string
   status: 'PENDING' | 'COMPLETED'
   completedAt?: string
   completedByCollectorName?: string
@@ -295,11 +295,6 @@ export interface AdminDashboardStats {
 export interface LoginCredentials {
   email: string
   password: string
-}
-
-export interface AuthUser {
-  user: User
-  token: string
 }
 
 // ── API Response ─────────────────────────────────────────────

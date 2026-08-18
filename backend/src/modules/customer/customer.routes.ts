@@ -84,6 +84,7 @@ router.get('/dashboard', getDashboardStats);
  */
 router.get('/profile', getProfile);
 router.patch('/profile', updateProfile);
+router.put('/profile', updateProfile);
 
 /**
  * @openapi

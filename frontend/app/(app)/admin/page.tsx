@@ -1,10 +1,10 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import { dashboardService } from '@/services'
-import { Card, Badge } from '@/components/ui'
+import { Card } from '@/components/ui'
 import { formatCurrency } from '@/lib/utils'
 import type { AdminDashboardStats } from '@/types'
-import { Users, CalendarCheck, Truck, TrendingUp, AlertTriangle, DollarSign, Package } from 'lucide-react'
+import { Users, CalendarCheck, DollarSign, Package } from 'lucide-react'
 
 export default function AdminOverviewPage() {
   const [stats, setStats] = useState<AdminDashboardStats | null>(null)
@@ -14,6 +14,16 @@ export default function AdminOverviewPage() {
   }, [])
 
   if (!stats) return <div className="p-8 text-center text-slate-400">Loading admin metrics...</div>
+
+  const totalCustomers = stats.totalCustomers ?? (stats as any).totalUsers ?? 0
+  const newCustomersThisMonth = stats.newCustomersThisMonth ?? 0
+  const activeSubscriptions = stats.activeSubscriptions ?? 0
+  const todayPickups = stats.todayPickups ?? 0
+  const completedPickups = stats.completedPickups ?? 0
+  const monthlyRevenue = stats.monthlyRevenue ?? (stats as any).totalRevenue ?? 0
+  const wasteBreakdown = stats.wasteBreakdown || []
+  const missedPickups = stats.missedPickups ?? 0
+  const complaints = stats.complaints ?? 0
 
   return (
     <div className="space-y-8">
@@ -29,8 +39,8 @@ export default function AdminOverviewPage() {
             <span>Total Customers</span>
             <Users className="w-4 h-4 text-brand-400" />
           </div>
-          <div className="text-3xl font-extrabold mt-2">{stats.totalCustomers.toLocaleString()}</div>
-          <div className="text-xs text-brand-400 mt-1 font-semibold">+{stats.newCustomersThisMonth} this month</div>
+          <div className="text-3xl font-extrabold mt-2">{totalCustomers.toLocaleString()}</div>
+          <div className="text-xs text-brand-400 mt-1 font-semibold">+{newCustomersThisMonth} this month</div>
         </Card>
 
         <Card className="bg-slate-800 border-slate-700 p-5 text-white">
@@ -38,8 +48,8 @@ export default function AdminOverviewPage() {
             <span>Active Subscriptions</span>
             <CalendarCheck className="w-4 h-4 text-blue-400" />
           </div>
-          <div className="text-3xl font-extrabold mt-2">{stats.activeSubscriptions.toLocaleString()}</div>
-          <div className="text-xs text-slate-400 mt-1">66% adoption rate</div>
+          <div className="text-3xl font-extrabold mt-2">{activeSubscriptions.toLocaleString()}</div>
+          <div className="text-xs text-slate-400 mt-1">Active subscriptions</div>
         </Card>
 
         <Card className="bg-slate-800 border-slate-700 p-5 text-white">
@@ -47,8 +57,8 @@ export default function AdminOverviewPage() {
             <span>Today's Pickups</span>
             <Package className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-3xl font-extrabold mt-2">{stats.todayPickups.toLocaleString()}</div>
-          <div className="text-xs text-green-400 mt-1 font-semibold">{stats.completedPickups} completed</div>
+          <div className="text-3xl font-extrabold mt-2">{todayPickups.toLocaleString()}</div>
+          <div className="text-xs text-green-400 mt-1 font-semibold">{completedPickups} completed</div>
         </Card>
 
         <Card className="bg-slate-800 border-slate-700 p-5 text-white">
@@ -56,8 +66,8 @@ export default function AdminOverviewPage() {
             <span>Monthly Revenue</span>
             <DollarSign className="w-4 h-4 text-brand-400" />
           </div>
-          <div className="text-3xl font-extrabold mt-2 text-brand-400">{formatCurrency(stats.monthlyRevenue)}</div>
-          <div className="text-xs text-brand-400 mt-1 font-semibold">+18% vs last month</div>
+          <div className="text-3xl font-extrabold mt-2 text-brand-400">{formatCurrency(monthlyRevenue)}</div>
+          <div className="text-xs text-brand-400 mt-1 font-semibold">Total Revenue</div>
         </Card>
       </div>
 
@@ -66,7 +76,7 @@ export default function AdminOverviewPage() {
         <Card className="lg:col-span-2 bg-slate-800 border-slate-700 p-6 space-y-4 text-white">
           <h3 className="text-lg font-bold text-white">Waste Category Distribution</h3>
           <div className="space-y-3 pt-2">
-            {stats.wasteBreakdown.map((item, idx) => (
+            {wasteBreakdown.map((item, idx) => (
               <div key={idx} className="space-y-1">
                 <div className="flex justify-between text-xs font-semibold">
                   <span className="text-slate-300">{item.category}</span>
@@ -84,10 +94,10 @@ export default function AdminOverviewPage() {
           <h3 className="text-lg font-bold text-white">System Alerts</h3>
           <div className="space-y-3 text-xs">
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300">
-              ⚠️ {stats.missedPickups} missed pickups flagged today.
+              ⚠️ {missedPickups} missed pickups flagged today.
             </div>
             <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300">
-              ❗ {stats.complaints} pending customer complaints.
+              ❗ {complaints} pending customer complaints.
             </div>
           </div>
         </Card>

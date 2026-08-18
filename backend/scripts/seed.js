@@ -47,13 +47,13 @@ async function seed() {
     `);
 
     // 4. Insert Users (Customer, Collector, Admin)
-    // Password for all accounts: Password123! ($2b$10$EpRnTzVlqHNP0.fKbX25y.1uB36ZlV7N6FjN6s0B.31f2GgX3.C/m)
+    // Password for all accounts: Password123! ($2a$10$TBPM1ZDG1ZZpNcYff7yTz.BOWAUSqcFMRKUsd4tMOxzq.sfZrpL6m)
     console.log('👤 Inserting Demo Users...');
     await client.query(`
       INSERT INTO users (id, name, email, phone, password_hash, role, status) VALUES
-      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c11', 'Priya Sharma', 'customer@example.com', '+919876543210', '$2b$10$EpRnTzVlqHNP0.fKbX25y.1uB36ZlV7N6FjN6s0B.31f2GgX3.C/m', 'CUSTOMER', 'ACTIVE'),
-      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c12', 'Ramesh Kumar', 'collector@example.com', '+915556677788', '$2b$10$EpRnTzVlqHNP0.fKbX25y.1uB36ZlV7N6FjN6s0B.31f2GgX3.C/m', 'COLLECTOR', 'ACTIVE'),
-      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c13', 'Admin Manager', 'admin@example.com', '+919990000001', '$2b$10$EpRnTzVlqHNP0.fKbX25y.1uB36ZlV7N6FjN6s0B.31f2GgX3.C/m', 'ADMIN', 'ACTIVE');
+      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c11', 'Priya Sharma', 'customer@example.com', '+919876543210', '$2a$10$TBPM1ZDG1ZZpNcYff7yTz.BOWAUSqcFMRKUsd4tMOxzq.sfZrpL6m', 'CUSTOMER', 'ACTIVE'),
+      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c12', 'Ramesh Kumar', 'collector@example.com', '+915556677788', '$2a$10$TBPM1ZDG1ZZpNcYff7yTz.BOWAUSqcFMRKUsd4tMOxzq.sfZrpL6m', 'COLLECTOR', 'ACTIVE'),
+      ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c13', 'Admin Manager', 'admin@example.com', '+919990000001', '$2a$10$TBPM1ZDG1ZZpNcYff7yTz.BOWAUSqcFMRKUsd4tMOxzq.sfZrpL6m', 'ADMIN', 'ACTIVE');
     `);
 
     const customerId = 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380c11';
@@ -118,7 +118,7 @@ async function seed() {
     `);
 
     await client.query('COMMIT');
-    console.log('✨ SUCCESS: Database fully seeded with production mock data!');
+    console.log('✨ SUCCESS: Database fully seeded with valid bcrypt password hashes!');
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('❌ Seeding failed:', error);

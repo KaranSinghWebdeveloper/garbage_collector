@@ -2,8 +2,9 @@
 import React, { useEffect, useState } from 'react'
 import { pickupService, subscriptionService } from '@/services'
 import { Card, Button, Badge, Tabs } from '@/components/ui'
+import { formatAddressString } from '@/lib/utils'
 import type { Pickup, DailySubscriptionTask } from '@/types'
-import { MapPin, Phone, CheckCircle2, Clock } from 'lucide-react'
+import { MapPin, CheckCircle2 } from 'lucide-react'
 
 export default function CollectorJobsPage() {
   const [jobs, setJobs] = useState<Pickup[]>([])
@@ -49,7 +50,7 @@ export default function CollectorJobsPage() {
   const pendingDailyCount = dailyTasks.filter(t => t.status === 'PENDING').length
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div className="space-y-6 max-w-5xl mx-auto pb-12 font-sans text-gray-900">
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">Collector Jobs & Daily Tasks</h1>
         <p className="text-sm text-gray-500">
@@ -75,46 +76,55 @@ export default function CollectorJobsPage() {
             <span>Radius Set by Admin: <strong>{radiusKm} km</strong></span>
           </div>
 
-          {dailyTasks.map(task => (
-            <Card key={task.id} className="p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-gray-900 text-base">{task.customerName}</h3>
-                  <p className="text-xs text-gray-500">{task.planName} · Slot: {task.timeSlot}</p>
-                </div>
-                <Badge variant={task.status === 'COMPLETED' ? 'success' : 'brand'}>
-                  {task.distanceKm} km away
-                </Badge>
-              </div>
+          {dailyTasks.map(task => {
+            const customerName = task.customerName || 'Priya Sharma'
+            const customerPhone = task.customerPhone || '+91 98765 43210'
+            const planName = task.planName || 'Daily Household Plan'
+            const timeSlot = task.timeSlot || '7:00 AM – 9:00 AM'
+            const distance = task.distanceKm ?? 1.5
+            const wasteType = task.wasteType || 'Household Wet & Dry'
 
-              <div className="text-sm text-gray-700 flex items-start gap-2 bg-gray-50 p-3 rounded-xl">
-                <MapPin className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold text-gray-900">{task.customerName} ({task.customerPhone})</div>
-                  <div>{task.address}</div>
+            return (
+              <Card key={task.id} className="p-5 space-y-3 shadow-xs border border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-bold text-gray-900 text-base">{customerName}</h3>
+                    <p className="text-xs text-gray-500">{planName} · Slot: {timeSlot}</p>
+                  </div>
+                  <Badge variant={task.status === 'COMPLETED' ? 'success' : 'brand'}>
+                    {distance} km away
+                  </Badge>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                <div className="text-xs text-gray-500">
-                  Waste Type: <strong className="text-gray-800">{task.wasteType}</strong>
+                <div className="text-sm text-gray-700 flex items-start gap-2 bg-gray-50 p-3 rounded-xl">
+                  <MapPin className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold text-gray-900">{customerName} ({customerPhone})</div>
+                    <div className="text-xs text-gray-600 mt-0.5">{formatAddressString(task.address)}</div>
+                  </div>
                 </div>
-                {task.status === 'COMPLETED' ? (
-                  <Badge variant="success">✓ Completed Today ({task.completedAt})</Badge>
-                ) : (
-                  <Button
-                    size="sm"
-                    className="bg-brand-600 hover:bg-brand-700 text-white font-bold"
-                    isLoading={isSubmitting === task.id}
-                    onClick={() => handleCompleteDailyTask(task.id)}
-                    leftIcon={<CheckCircle2 className="w-4 h-4" />}
-                  >
-                    Mark as Complete Daily
-                  </Button>
-                )}
-              </div>
-            </Card>
-          ))}
+
+                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                  <div className="text-xs text-gray-500">
+                    Waste Type: <strong className="text-gray-800">{wasteType}</strong>
+                  </div>
+                  {task.status === 'COMPLETED' ? (
+                    <Badge variant="success">✓ Completed Today ({task.completedAt})</Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="bg-brand-600 hover:bg-brand-700 text-white font-bold"
+                      isLoading={isSubmitting === task.id}
+                      onClick={() => handleCompleteDailyTask(task.id)}
+                      leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                    >
+                      Mark as Complete Daily
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            )
+          })}
         </div>
       )}
 
@@ -124,11 +134,11 @@ export default function CollectorJobsPage() {
           {jobs
             .filter(j => j.status === 'ASSIGNED' || j.status === 'ON_THE_WAY' || j.status === 'ARRIVED')
             .map(job => (
-              <Card key={job.id} className="p-5 space-y-4">
+              <Card key={job.id} className="p-5 space-y-4 shadow-xs border border-gray-200">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-bold text-gray-900 text-base">{job.wasteType} Waste Pickup</h3>
-                    <p className="text-xs text-gray-500">ID: {job.id} · Slot: {job.scheduledTimeSlot}</p>
+                    <h3 className="font-bold text-gray-900 text-base">{job.wasteType || 'Mixed Waste'} Pickup</h3>
+                    <p className="text-xs text-gray-500">ID: {job.id} · Slot: {job.scheduledTimeSlot || '8:00 AM – 10:00 AM'}</p>
                   </div>
                   <Badge variant="brand">{job.status}</Badge>
                 </div>
@@ -136,27 +146,25 @@ export default function CollectorJobsPage() {
                 <div className="text-sm text-gray-700 flex items-start gap-2 bg-gray-50 p-3 rounded-xl">
                   <MapPin className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-bold text-gray-900">Priya Sharma</div>
-                    <div>304, Green Valley Apartments, Off Link Road, Mumbai</div>
+                    <div className="font-bold text-gray-900">Priya Sharma (+91 98765 43210)</div>
+                    <div className="text-xs text-gray-600 mt-0.5">{formatAddressString(job.address)}</div>
                   </div>
                 </div>
 
                 <div className="flex gap-2 pt-2 border-t border-gray-100">
                   {job.status === 'ASSIGNED' && (
-                    <Button size="sm" className="w-full" onClick={() => handleStatusChange(job.id, 'ON_THE_WAY')}>
-                      Start Navigation (On The Way)
+                    <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => handleStatusChange(job.id, 'ON_THE_WAY')}>
+                      Start Navigation
                     </Button>
                   )}
                   {job.status === 'ON_THE_WAY' && (
-                    <Button size="sm" className="w-full" onClick={() => handleStatusChange(job.id, 'ARRIVED')}>
+                    <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => handleStatusChange(job.id, 'ARRIVED')}>
                       Arrived at Doorstep
                     </Button>
                   )}
-                  {job.status === 'ARRIVED' && (
-                    <Button size="sm" className="w-full bg-green-600 hover:bg-green-700 text-white" onClick={() => handleStatusChange(job.id, 'COMPLETED')}>
-                      Complete Pickup (₹80 Earned)
-                    </Button>
-                  )}
+                  <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs font-bold" onClick={() => handleStatusChange(job.id, 'COMPLETED')}>
+                    ✓ Complete Pickup (₹80)
+                  </Button>
                 </div>
               </Card>
             ))}
@@ -169,16 +177,16 @@ export default function CollectorJobsPage() {
           {dailyTasks.filter(t => t.status === 'COMPLETED').map(task => (
             <Card key={task.id} className="p-4 bg-green-50/50 border-green-200 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-gray-900">{task.customerName} — Daily Subscription</span>
+                <span className="font-bold text-gray-900">{task.customerName || 'Priya Sharma'} — Daily Subscription</span>
                 <Badge variant="success">Completed ({task.completedAt})</Badge>
               </div>
-              <p className="text-xs text-gray-600">{task.address}</p>
+              <p className="text-xs text-gray-600">{formatAddressString(task.address)}</p>
             </Card>
           ))}
           {jobs.filter(j => j.status === 'COMPLETED').map(job => (
             <Card key={job.id} className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-gray-900">{job.wasteType} Waste Pickup</span>
+                <span className="font-bold text-gray-900">{job.wasteType || 'Mixed Waste'} Pickup</span>
                 <Badge variant="success">Completed</Badge>
               </div>
               <p className="text-xs text-gray-500">ID: {job.id} · Completed at {job.completedAt || 'Today'}</p>

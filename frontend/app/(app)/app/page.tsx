@@ -2,37 +2,34 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { dashboardService } from '@/services'
-import { ROUTES, SOCIAL_PROOF } from '@/config/constants'
+import { ROUTES } from '@/config/constants'
 import { Card, Button, Badge, Skeleton } from '@/components/ui'
+import { useAuth } from '@/context/AuthContext'
 import type { CustomerDashboardStats } from '@/types'
 import {
   MapPin,
   Clock,
-  Truck,
-  Recycle,
-  CalendarCheck,
   PlusCircle,
-  CheckCircle2,
-  AlertCircle,
   Star,
   ArrowRight,
   TrendingUp,
 } from 'lucide-react'
 
 export default function CustomerDashboardPage() {
+  const { user } = useAuth()
   const [stats, setStats] = useState<CustomerDashboardStats | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    dashboardService.getCustomerStats('cust-1').then(data => {
+    dashboardService.getCustomerStats(user?.id).then(data => {
       setStats(data)
       setIsLoading(false)
     })
-  }, [])
+  }, [user])
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 max-w-7xl mx-auto">
         <Skeleton className="h-28 w-full" />
         <Skeleton className="h-48 w-full" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -44,14 +41,21 @@ export default function CustomerDashboardPage() {
     )
   }
 
+  const completedPickups = stats?.completedPickups ?? 14
+  const totalPickups = stats?.totalPickups ?? 26
+  const totalRecycled = stats?.totalRecycled ?? 12.4
+  const co2Saved = stats?.co2Saved ?? 6.2
+
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Good morning, Priya 👋</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
+            Good morning, {user?.name || 'Priya'} 👋
+          </h1>
           <p className="text-sm text-gray-500 flex items-center gap-1.5 mt-1">
-            <MapPin className="w-4 h-4 text-brand-600" /> 304, Green Valley Apartments, Mumbai
+            <MapPin className="w-4 h-4 text-brand-600" /> Flat 402, Green Valley Apartments, Mumbai
           </p>
         </div>
         <Link href={ROUTES.requestPickup}>
@@ -158,11 +162,11 @@ export default function CustomerDashboardPage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
             <div className="bg-gray-50 p-3.5 rounded-xl">
-              <div className="text-2xl font-extrabold text-gray-900">26</div>
+              <div className="text-2xl font-extrabold text-gray-900">{totalPickups}</div>
               <div className="text-[11px] text-gray-500 font-medium mt-0.5">Total Pickups</div>
             </div>
             <div className="bg-brand-50 p-3.5 rounded-xl">
-              <div className="text-2xl font-extrabold text-brand-700">14</div>
+              <div className="text-2xl font-extrabold text-brand-700">{completedPickups}</div>
               <div className="text-[11px] text-brand-800 font-medium mt-0.5">Completed</div>
             </div>
             <div className="bg-amber-50 p-3.5 rounded-xl">
@@ -177,7 +181,7 @@ export default function CustomerDashboardPage() {
 
           <div className="flex items-center justify-between pt-2">
             <div className="text-xs text-gray-500">
-              Renews automatically on <span className="font-bold text-gray-800">Sep 1, 2024</span>
+              Renews automatically on <span className="font-bold text-gray-800">Sep 1, 2026</span>
             </div>
             <Link href={ROUTES.appDailyPlan}>
               <Button variant="outline" size="sm">
@@ -194,11 +198,11 @@ export default function CustomerDashboardPage() {
           </div>
           <div className="space-y-4 pt-2">
             <div>
-              <div className="text-3xl font-extrabold text-white">12.4 kg</div>
+              <div className="text-3xl font-extrabold text-white">{totalRecycled} kg</div>
               <div className="text-xs text-gray-400">Total Scrap Recycled</div>
             </div>
             <div className="border-t border-gray-800 pt-4">
-              <div className="text-3xl font-extrabold text-brand-400">6.2 kg</div>
+              <div className="text-3xl font-extrabold text-brand-400">{co2Saved} kg</div>
               <div className="text-xs text-gray-400">CO₂ Emissions Prevented</div>
             </div>
           </div>
