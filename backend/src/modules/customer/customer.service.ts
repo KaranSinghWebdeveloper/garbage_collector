@@ -200,16 +200,143 @@ export class CustomerService {
 
   // 5. Daily Household Plan Subscriptions
   async getDailyPlan(customerId: string) {
-    const subs = await subscriptionRepository.findByCustomerId(customerId);
-    const active = subs.find((s) => s.status === 'ACTIVE') || subs[0] || null;
+    // Fetch subscription joined with plan details
+    const subRes = await pool.query(
+      `SELECT s.*, sp.name as plan_name, sp.price, sp.currency, sp.frequency,
+              sp.max_pickups_per_period, sp.description as plan_description
+       FROM subscriptions s
+       LEFT JOIN subscription_plans sp ON s.subscription_plan_id = sp.id
+       WHERE s.customer_id = $1 AND s.status IN ('ACTIVE','PAUSED')
+       ORDER BY s.created_at DESC
+       LIMIT 1`,
+      [customerId],
+    );
+
+    const sub = subRes.rows[0] || null;
+
+    // Fetch this month's pickup requests to build calendar
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth(); // 0-indexed
+    const firstOfMonth = new Date(year, month, 1).toISOString();
+    const firstOfNext = new Date(year, month + 1, 1).toISOString();
+
+    const pickupRes = await pool.query(
+      `SELECT scheduled_at, status, completed_at
+       FROM pickup_requests
+       WHERE customer_id = $1
+         AND scheduled_at >= $2
+         AND scheduled_at < $3
+       ORDER BY scheduled_at ASC`,
+      [customerId, firstOfMonth, firstOfNext],
+    );
+
+    // Completed count (all time) for this subscription period
+    const statsRes = await pool.query(
+      `SELECT COUNT(*) as completed_count
+       FROM pickup_requests
+       WHERE customer_id = $1 AND status IN ('COLLECTED', 'COMPLETED')`,
+      [customerId],
+    );
+    const completedCount = parseInt(statsRes.rows[0]?.completed_count || '0', 10);
+
+    // Build pickup day map: date → status
+    const pickupDayMap: Record<number, string> = {};
+    for (const row of pickupRes.rows) {
+      const d = new Date(row.scheduled_at);
+      const day = d.getDate();
+      const st = (row.status || '').toUpperCase();
+      if (st === 'COLLECTED' || st === 'COMPLETED') {
+        pickupDayMap[day] = 'completed';
+      } else if (st === 'CANCELLED') {
+        pickupDayMap[day] = 'missed';
+      } else {
+        pickupDayMap[day] = 'upcoming';
+      }
+    }
+
+    // Weekly-off day setting
+    const settingsRes = await pool.query(
+      `SELECT weekly_off_day, preferred_time_slot, operating_radius_km FROM settings LIMIT 1`,
+    ).catch(() => ({ rows: [] as any[] }));
+    const weeklyOffDay: string = settingsRes.rows[0]?.weekly_off_day || 'Wednesday';
+    const preferredTimeSlot: string = settingsRes.rows[0]?.preferred_time_slot || '07:00 AM - 09:00 AM';
+
+    // Map day-of-week name to number (0=Sun, 1=Mon, ..., 6=Sat)
+    const dowMap: Record<string, number> = {
+      Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3,
+      Thursday: 4, Friday: 5, Saturday: 6,
+    };
+    const weeklyOffDOW = dowMap[weeklyOffDay] ?? 3; // default Wednesday
+
+    // Build calendar grid
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDOW = new Date(year, month, 1).getDay(); // 0=Sun
+    const todayDate = now.getDate();
+
+    const calendarDays: Array<{ date: number; status: string }> = [];
+    // Leading empty cells
+    for (let i = 0; i < firstDOW; i++) {
+      calendarDays.push({ date: 0, status: 'empty' });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dow = new Date(year, month, d).getDay();
+      if (dow === weeklyOffDOW) {
+        calendarDays.push({ date: d, status: 'no-service' });
+      } else if (d === todayDate) {
+        calendarDays.push({ date: d, status: pickupDayMap[d] === 'completed' ? 'completed' : 'today' });
+      } else if (pickupDayMap[d]) {
+        calendarDays.push({ date: d, status: pickupDayMap[d] });
+      } else if (d < todayDate) {
+        // Past day with no pickup record → missed (only if subscription was active)
+        calendarDays.push({ date: d, status: sub ? 'missed' : 'no-service' });
+      } else {
+        calendarDays.push({ date: d, status: 'upcoming' });
+      }
+    }
+
+    // Renewal / end date
+    const renewalDate = sub?.end_date
+      ? new Date(sub.end_date)
+      : sub?.start_date
+      ? new Date(new Date(sub.start_date).getTime() + 30 * 24 * 60 * 60 * 1000)
+      : null;
+
+    // Next pickup: nearest upcoming pickup_request
+    const nextPickupRes = await pool.query(
+      `SELECT scheduled_at FROM pickup_requests
+       WHERE customer_id = $1 AND status IN ('REQUESTED','ASSIGNED','ACCEPTED','ON_THE_WAY','ARRIVED')
+       ORDER BY scheduled_at ASC LIMIT 1`,
+      [customerId],
+    );
+    const nextPickupDate = nextPickupRes.rows[0]?.scheduled_at || null;
+
     return {
-      subscription: active,
-      schedule: {
-        frequency: 'DAILY',
-        timeSlot: '07:00 AM - 09:00 AM',
-        weeklyOffDay: 'Wednesday',
-        status: active ? active.status : 'NO_SUBSCRIPTION',
+      subscription: sub
+        ? {
+            id: sub.id,
+            status: sub.status,
+            planName: sub.plan_name || 'Daily Household Plan',
+            price: sub.price || 299,
+            currency: sub.currency || 'INR',
+            frequency: sub.frequency || 'DAILY',
+            maxPickupsPerPeriod: sub.max_pickups_per_period || 26,
+            description: sub.plan_description || '',
+            startDate: sub.start_date,
+            endDate: sub.end_date || null,
+            renewalDate: renewalDate ? renewalDate.toISOString().split('T')[0] : null,
+            autoRenew: sub.auto_renew,
+            preferredTimeSlot,
+            weeklyOffDay,
+          }
+        : null,
+      stats: {
+        completedPickups: completedCount,
+        totalPickups: sub?.max_pickups_per_period || 26,
       },
+      nextPickupDate,
+      calendarDays,
+      currentMonth: now.toLocaleString('en-IN', { month: 'long', year: 'numeric' }),
     };
   }
 

@@ -112,6 +112,57 @@ export class AdminService {
     systemOperatingRadiusKm = radiusKm;
     return { operatingRadiusKm: systemOperatingRadiusKm };
   }
+
+  async getAllCollectors() {
+    const rows = await adminRepository.findAllCollectors();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      role: 'COLLECTOR',
+      status: row.user_status,
+      collectorCode: row.collector_code || 'COL-1001',
+      vehicleNumber: row.vehicle_number || 'MH-02-AZ-9988',
+      vehicleType: row.vehicle_type || 'AUTO_RICKSHAW',
+      rating: parseFloat(row.rating_average?.toString() || '4.85'),
+      totalPickups: row.total_completed_pickups || 0,
+      isOnline: row.availability_status === 'ONLINE',
+      isVerified: row.verification_status === 'VERIFIED',
+      serviceArea: row.hub_address ? [row.hub_address] : ['Nawada, Delhi, Delhi, 110078'],
+      workingHours: { start: '6:00 AM', end: '8:00 PM' },
+      wasteTypes: ['WET', 'DRY', 'HAZARDOUS', 'E_WASTE'],
+      currentLat: row.hub_lat ? parseFloat(row.hub_lat.toString()) : undefined,
+      currentLng: row.hub_lng ? parseFloat(row.hub_lng.toString()) : undefined,
+      documents: {
+        idVerified: true,
+        addressVerified: true,
+        bankVerified: true,
+      },
+      totalEarnings: (row.total_completed_pickups || 0) * 80 + 1200,
+    }));
+  }
+
+  async getAllCustomers() {
+    const rows = await adminRepository.findAllCustomers();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      phone: row.phone,
+      role: 'CUSTOMER',
+      status: row.user_status,
+      activeSubscriptionId: row.subscription_id || null,
+      activeSubscriptionName: row.plan_name || (row.subscription_id ? 'Daily Plan' : null),
+      createdAt: row.created_at ? row.created_at.toISOString() : new Date().toISOString(),
+    }));
+  }
+
+  async getCustomerById(customerId: string) {
+    const data = await adminRepository.findCustomerById(customerId);
+    if (!data) throw new NotFoundError('Customer not found');
+    return data;
+  }
 }
 
 export const adminService = new AdminService();

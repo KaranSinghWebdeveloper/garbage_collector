@@ -1,5 +1,5 @@
 'use client'
-import React from 'react'
+import React, { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
@@ -16,6 +16,7 @@ import {
   PlusCircle,
   LogOut,
   Bell,
+  Loader2,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -30,7 +31,26 @@ const NAV_ITEMS = [
 export default function CustomerAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, logout } = useAuth()
+  const { user, isLoading, logout } = useAuth()
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      if (user.role === 'ADMIN') {
+        router.replace(ROUTES.admin)
+      } else if (user.role === 'COLLECTOR') {
+        router.replace(ROUTES.collector)
+      }
+    }
+  }, [user, isLoading, router])
+
+  if (isLoading || (user && user.role !== 'CUSTOMER')) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-gray-900 space-y-4 font-sans">
+        <Loader2 className="w-10 h-10 text-brand-600 animate-spin" />
+        <p className="text-sm font-bold text-gray-500">Verifying Customer Access...</p>
+      </div>
+    )
+  }
 
   const handleLogout = async () => {
     await logout()
@@ -42,11 +62,11 @@ export default function CustomerAppLayout({ children }: { children: React.ReactN
     : 'PS'
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 flex font-sans">
       {/* ── DESKTOP SIDEBAR ────────────────────────────────────────────── */}
       <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 bg-white border-r border-gray-200 z-30">
         <div className="h-20 px-6 flex items-center justify-between border-b border-gray-100">
-          <Link href={ROUTES.home} className="flex items-center gap-2.5">
+          <Link href={ROUTES.app} className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold">
               <Leaf className="w-4 h-4 fill-current" />
             </div>
@@ -57,7 +77,7 @@ export default function CustomerAppLayout({ children }: { children: React.ReactN
         {/* Quick Request Button */}
         <div className="p-4">
           <Link href={ROUTES.requestPickup}>
-            <button className="w-full btn-primary py-3 flex items-center justify-center gap-2 text-sm font-bold shadow-green">
+            <button className="w-full btn-primary py-3 flex items-center justify-center gap-2 text-sm font-bold shadow-green cursor-pointer">
               <PlusCircle className="w-4 h-4" /> Request Pickup
             </button>
           </Link>
@@ -99,7 +119,8 @@ export default function CustomerAppLayout({ children }: { children: React.ReactN
           </div>
           <button
             onClick={handleLogout}
-            className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+            className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+            title="Log Out"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -116,7 +137,7 @@ export default function CustomerAppLayout({ children }: { children: React.ReactN
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <button className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 relative">
+            <button className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 relative cursor-pointer">
               <Bell className="w-5 h-5" />
               <span className="w-2 h-2 rounded-full bg-red-500 absolute top-1.5 right-1.5 ring-2 ring-white" />
             </button>

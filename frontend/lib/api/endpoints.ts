@@ -38,16 +38,23 @@ export const API_ENDPOINTS = {
     jobs: '/collector/jobs',
     jobById: (id: string) => `/collector/jobs/${id}`,
     acceptJob: (id: string) => `/collector/jobs/${id}/accept`,
+    cancelAcceptanceJob: (id: string) => `/collector/jobs/${id}/cancel-accept`,
     rejectJob: (id: string) => `/collector/jobs/${id}/reject`,
     startJob: (id: string) => `/collector/jobs/${id}/start`,
     arriveJob: (id: string) => `/collector/jobs/${id}/arrive`,
     completeJob: (id: string) => `/collector/jobs/${id}/complete`,
     earnings: '/collector/earnings',
+    // Collector-accessible read-only settings
+    operatingRadius: '/collector/settings/operating-radius',
+    weeklyOff: '/collector/settings/weekly-off',
   },
   // Admin Portal
   admin: {
     dashboard: '/admin/dashboard',
     users: '/admin/users',
+    collectors: '/admin/collectors',
+    customers: '/admin/customers',
+    customerById: (id: string) => `/admin/customers/${id}`,
     updateUserStatus: (id: string) => `/admin/users/${id}/status`,
     wasteTypes: '/admin/waste-types',
     deactivateWasteType: (id: string) => `/admin/waste-types/${id}`,

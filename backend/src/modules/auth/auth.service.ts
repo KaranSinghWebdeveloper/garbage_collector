@@ -5,7 +5,7 @@ import { ConflictError, AuthenticationError, NotFoundError } from '../../utils/e
 import { SafeUser, TokenPair } from './auth.types.js';
 
 export class AuthService {
-  async register(data: { name: string; email: string; phone: string; password: string }): Promise<{ user: SafeUser; tokens: TokenPair }> {
+  async register(data: { name: string; email: string; phone: string; password: string; role?: string }): Promise<{ user: SafeUser; tokens: TokenPair }> {
     const existingEmail = await authRepository.findByEmail(data.email);
     if (existingEmail) {
       throw new ConflictError('Email address is already registered');
@@ -16,12 +16,19 @@ export class AuthService {
       throw new ConflictError('Phone number is already registered');
     }
 
+    // Only allow CUSTOMER or COLLECTOR roles from registration — everything else defaults to CUSTOMER
+    const allowedRoles = ['CUSTOMER', 'COLLECTOR'];
+    const role = data.role && allowedRoles.includes(data.role.toUpperCase())
+      ? data.role.toUpperCase()
+      : 'CUSTOMER';
+
     const password_hash = await hashPassword(data.password);
     const newUser = await authRepository.createUser({
       name: data.name,
       email: data.email,
       phone: data.phone,
       password_hash,
+      role,
     });
 
     const accessToken = generateAccessToken(newUser.id, newUser.role);

@@ -15,6 +15,21 @@ export const getAllUsers = asyncHandler(async (req: Request, res: Response) => {
   return sendPaginated(res, result.data, result.meta, 'Admin users list retrieved');
 });
 
+export const getAllCollectors = asyncHandler(async (_req: Request, res: Response) => {
+  const collectors = await adminService.getAllCollectors();
+  return sendSuccess(res, collectors, 'Admin collectors list retrieved');
+});
+
+export const getAllCustomers = asyncHandler(async (_req: Request, res: Response) => {
+  const customers = await adminService.getAllCustomers();
+  return sendSuccess(res, customers, 'Admin customers list retrieved');
+});
+
+export const getCustomerById = asyncHandler(async (req: Request, res: Response) => {
+  const customerDetails = await adminService.getCustomerById(req.params.id);
+  return sendSuccess(res, customerDetails, 'Admin customer details retrieved');
+});
+
 export const updateUserStatus = asyncHandler(async (req: Request, res: Response) => {
   const { status } = req.body;
   const result = await adminService.updateUserStatus(req.params.id, status);

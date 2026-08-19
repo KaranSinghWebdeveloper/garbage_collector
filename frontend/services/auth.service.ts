@@ -21,7 +21,7 @@ export const authService = {
     return user;
   },
 
-  async register(data: { name: string; email: string; phone: string; password: string }): Promise<User> {
+  async register(data: { name: string; email: string; phone: string; password: string; role?: string }): Promise<User> {
     const res = await apiClient.post(API_ENDPOINTS.auth.register, data);
     const { user, tokens } = res.data;
 

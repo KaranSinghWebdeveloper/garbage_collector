@@ -79,12 +79,23 @@ export default function PickupHistoryPage() {
                 <div className="text-xs text-gray-600 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-gray-400" /> {pickup.address?.line1 || 'Flat 402, Green Valley Apartments'}, {pickup.address?.city || 'Mumbai'}
                 </div>
+
+                {/* Display OTP for Active/Scheduled Pickup requests */}
+                {(pickup as any).pickup_otp || (pickup as any).pickupOtp ? (
+                  <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand-50 border border-brand-200 text-brand-900 font-extrabold text-xs">
+                    <span className="text-[11px] text-brand-700 font-semibold uppercase tracking-wider">Verification OTP:</span>
+                    <span className="text-sm font-black tracking-widest text-brand-700 font-mono bg-white px-2 py-0.5 rounded-md border border-brand-300 shadow-xs">
+                      {(pickup as any).pickup_otp || (pickup as any).pickupOtp}
+                    </span>
+                    <span className="text-[10px] text-brand-600 font-medium">(Share with collector)</span>
+                  </div>
+                ) : null}
               </div>
 
               <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100">
                 <div className="text-right">
                   <div className="text-sm font-extrabold text-gray-900">
-                    {formatCurrency(pickup.totalAmount || pickup.serviceFee || (pickup as any).estimatedAmount || 49)}
+                    {formatCurrency(pickup.totalAmount || pickup.serviceFee || (pickup as any).estimated_amount || (pickup as any).estimatedAmount || 49)}
                   </div>
                   <div className="text-[10px] text-gray-500 font-medium uppercase">{pickup.quantity || 'Medium'}</div>
                 </div>

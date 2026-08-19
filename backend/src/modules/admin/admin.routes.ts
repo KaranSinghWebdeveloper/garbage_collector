@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import {
   getAllUsers,
+  getAllCollectors,
+  getAllCustomers,
+  getCustomerById,
   updateUserStatus,
   createWasteType,
   deactivateWasteType,
@@ -141,6 +144,9 @@ router.patch('/settings/operating-radius', setOperatingRadius);
  *         description: Users list
  */
 router.get('/users', getAllUsers);
+router.get('/collectors', getAllCollectors);
+router.get('/customers', getAllCustomers);
+router.get('/customers/:id', getCustomerById);
 
 /**
  * @openapi

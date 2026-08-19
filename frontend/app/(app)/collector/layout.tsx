@@ -1,5 +1,5 @@
 'use client'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
@@ -13,6 +13,7 @@ import {
   User,
   Leaf,
   LogOut,
+  Loader2,
 } from 'lucide-react'
 
 const COLLECTOR_NAV = [
@@ -26,8 +27,27 @@ const COLLECTOR_NAV = [
 export default function CollectorAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { logout } = useAuth()
+  const { user, isLoading, logout } = useAuth()
   const [isOnline, setIsOnline] = useState(true)
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      if (user.role === 'ADMIN') {
+        router.replace(ROUTES.admin)
+      } else if (user.role === 'CUSTOMER') {
+        router.replace(ROUTES.app)
+      }
+    }
+  }, [user, isLoading, router])
+
+  if (isLoading || (user && user.role !== 'COLLECTOR')) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white space-y-4 font-sans">
+        <Loader2 className="w-10 h-10 text-brand-400 animate-spin" />
+        <p className="text-sm font-bold text-slate-300">Verifying Collector Access...</p>
+      </div>
+    )
+  }
 
   const handleLogout = async () => {
     await logout()
@@ -39,7 +59,7 @@ export default function CollectorAppLayout({ children }: { children: React.React
       {/* Top Collector Header */}
       <header className="h-16 bg-white border-b border-gray-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40 w-full shrink-0 shadow-xs">
         <div className="flex items-center gap-4">
-          <Link href={ROUTES.home} className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+          <Link href={ROUTES.collector} className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
             <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold shadow-md shadow-brand-500/20">
               <Leaf className="w-5 h-5 fill-current" />
             </div>
@@ -64,7 +84,7 @@ export default function CollectorAppLayout({ children }: { children: React.React
 
           <button
             onClick={handleLogout}
-            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
             title="Log Out"
           >
             <LogOut className="w-4 h-4" />

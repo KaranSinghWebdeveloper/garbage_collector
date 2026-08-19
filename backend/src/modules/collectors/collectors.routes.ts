@@ -8,12 +8,17 @@ import {
   getAssignedJobs,
   getJobById,
   acceptJob,
+  cancelAcceptance,
   rejectJob,
   startJob,
   arriveJob,
   completeJob,
   getEarnings,
 } from './collectors.controller.js';
+import {
+  getOperatingRadius,
+  getWeeklyOffDay,
+} from '../admin/admin.controller.js';
 import { authenticate } from '../../middlewares/auth.middleware.js';
 import { requireRole } from '../../middlewares/role.middleware.js';
 import { ROLES } from '../../constants/roles.js';
@@ -36,6 +41,22 @@ router.use(authenticate, requireRole(ROLES.COLLECTOR, ROLES.ADMIN));
  *         description: Collector dashboard stats
  */
 router.get('/dashboard', getDashboardStats);
+
+/**
+ * @openapi
+ * /collector/settings:
+ *   get:
+ *     summary: Read global system settings (operating radius, weekly off day) for collector reference
+ *     tags:
+ *       - Collector Portal
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: System settings
+ */
+router.get('/settings/operating-radius', getOperatingRadius);
+router.get('/settings/weekly-off', getWeeklyOffDay);
 
 /**
  * @openapi
@@ -190,6 +211,7 @@ router.get('/jobs/:id', getJobById);
  *         description: Job accepted
  */
 router.post('/jobs/:id/accept', acceptJob);
+router.post('/jobs/:id/cancel-accept', cancelAcceptance);
 
 /**
  * @openapi

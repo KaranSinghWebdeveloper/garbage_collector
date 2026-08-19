@@ -1,5 +1,5 @@
 'use client'
-import React from 'react'
+import React, { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ROUTES } from '@/config/constants'
@@ -15,6 +15,8 @@ import {
   BarChart3,
   Leaf,
   LogOut,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react'
 
 const ADMIN_NAV = [
@@ -30,7 +32,26 @@ const ADMIN_NAV = [
 export default function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, logout } = useAuth()
+  const { user, isLoading, logout } = useAuth()
+
+  useEffect(() => {
+    if (!isLoading && user) {
+      if (user.role === 'COLLECTOR') {
+        router.replace(ROUTES.collector)
+      } else if (user.role === 'CUSTOMER') {
+        router.replace(ROUTES.app)
+      }
+    }
+  }, [user, isLoading, router])
+
+  if (isLoading || (user && user.role !== 'ADMIN')) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white space-y-4 font-sans">
+        <Loader2 className="w-10 h-10 text-brand-400 animate-spin" />
+        <p className="text-sm font-bold text-slate-400">Verifying Admin Permissions...</p>
+      </div>
+    )
+  }
 
   const handleLogout = async () => {
     await logout()
@@ -41,7 +62,7 @@ export default function AdminAppLayout({ children }: { children: React.ReactNode
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       {/* Top Admin Navbar */}
       <header className="h-16 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-6 flex items-center justify-between sticky top-0 z-40 w-full shrink-0">
-        <Link href={ROUTES.home} className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+        <Link href={ROUTES.admin} className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
           <div className="w-8 h-8 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold shadow-md shadow-brand-600/20">
             <Leaf className="w-4 h-4 fill-current" />
           </div>
@@ -53,13 +74,17 @@ export default function AdminAppLayout({ children }: { children: React.ReactNode
             <div className="w-8 h-8 rounded-full bg-slate-800 text-brand-400 font-bold flex items-center justify-center text-xs border border-slate-700">
               AD
             </div>
-            <span className="text-xs font-semibold text-slate-300 hidden sm:inline">
-              {user?.name || 'Admin Console'}
-            </span>
+            <div className="text-left hidden sm:block">
+              <div className="text-xs font-bold text-slate-200">{user?.name || 'Admin Console'}</div>
+              <div className="text-[10px] text-brand-400 font-extrabold flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3" /> System Administrator
+              </div>
+            </div>
           </div>
+
           <button
             onClick={handleLogout}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
             title="Log Out"
           >
             <LogOut className="w-4 h-4" />

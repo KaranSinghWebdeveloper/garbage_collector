@@ -23,14 +23,14 @@ export default function CollectorProfilePage() {
   const [phoneInput, setPhoneInput] = useState(user?.phone || '+919876543210')
 
   const [hubLocation, setHubLocation] = useState<LocationData>({
-    addressLine1: '304, Green Valley Apartments',
-    addressLine2: 'Off Link Road',
-    city: 'Mumbai',
-    state: 'Maharashtra',
-    pincode: '400058',
-    lat: 19.1136,
-    lng: 72.8697,
-    areaName: 'Andheri West Fleet Hub, Mumbai',
+    addressLine1: '',
+    addressLine2: '',
+    city: '',
+    state: '',
+    pincode: '',
+    lat: 0,
+    lng: 0,
+    areaName: '',
   })
 
   useEffect(() => {
@@ -39,10 +39,23 @@ export default function CollectorProfilePage() {
       if (p) {
         if (p.vehicleNumber) setVehicleNumber(p.vehicleNumber)
         if (p.vehicleType) setVehicleType(p.vehicleType)
-      }
-      if (user) {
-        setNameInput(user.name || 'Ramesh Kumar')
-        setPhoneInput(user.phone || '+919876543210')
+        if (p.name) setNameInput(p.name)
+        else if (user?.name) setNameInput(user.name)
+        if (p.phone) setPhoneInput(p.phone)
+        else if (user?.phone) setPhoneInput(user.phone)
+        if (p.shiftPreference) setShift(p.shiftPreference)
+        if (p.hubAddress || p.hubLat) {
+          setHubLocation({
+            addressLine1: p.hubAddress || '',
+            addressLine2: '',
+            city: '',
+            state: '',
+            pincode: '',
+            lat: p.hubLat || 0,
+            lng: p.hubLng || 0,
+            areaName: p.hubAddress || (p.hubLat ? `GPS (${p.hubLat.toFixed(4)}, ${p.hubLng?.toFixed(4)})` : ''),
+          })
+        }
       }
     }
     loadCollectorProfile()
@@ -51,17 +64,30 @@ export default function CollectorProfilePage() {
   const handleSaveProfile = async () => {
     setIsSubmitting(true)
     try {
-      await collectorService.updateProfile({
+      const hubAddressStr = hubLocation.addressLine1
+        ? [hubLocation.addressLine1, hubLocation.addressLine2, hubLocation.city, hubLocation.state, hubLocation.pincode].filter(Boolean).join(', ')
+        : hubLocation.areaName || ''
+
+      const updated = await collectorService.updateProfile({
         vehicle_number: vehicleNumber,
         vehicle_type: vehicleType,
         name: nameInput,
         phone: phoneInput,
+        shift_preference: shift,
+        hub_address: hubAddressStr,
+        hub_lat: hubLocation.lat || undefined,
+        hub_lng: hubLocation.lng || undefined,
       })
-      await subscriptionService.setOperatingRadius(radiusKm)
-      updateUser({ name: nameInput, phone: phoneInput })
+
+      if (updated) {
+        updateUser({ name: nameInput, phone: phoneInput })
+      }
+
       setSavedNotice(true)
       setIsEditing(false)
-      setTimeout(() => setSavedNotice(false), 3000)
+      setTimeout(() => setSavedNotice(false), 4000)
+    } catch (err: any) {
+      alert(`Failed to save profile: ${err?.message || 'Please check your connection and try again.'}`)
     } finally {
       setIsSubmitting(false)
     }
@@ -203,7 +229,7 @@ export default function CollectorProfilePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-gray-700">Preferred Shift Timing</label>
             <select
@@ -218,17 +244,14 @@ export default function CollectorProfilePage() {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-gray-700">Service Radius Coverage (km)</label>
-            <select
-              value={radiusKm}
-              onChange={e => setRadiusKm(parseInt(e.target.value))}
-              className="w-full p-3 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-brand-700 font-bold"
-            >
-              <option value={5}>5 km Radius</option>
-              <option value={10}>10 km Radius (Recommended)</option>
-              <option value={15}>15 km Radius</option>
-              <option value={20}>20 km Radius</option>
-            </select>
+            <label className="block text-xs font-semibold text-gray-700">
+              Service Radius Coverage
+              <span className="ml-2 text-[10px] font-normal text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">(Admin-configured)</span>
+            </label>
+            <div className="w-full p-3 rounded-xl border border-gray-100 bg-gray-50 text-xs font-bold text-brand-700 flex items-center gap-2">
+              <span>📍 {radiusKm} km radius</span>
+              <span className="text-gray-400 font-normal text-[10px]">— set by admin</span>
+            </div>
           </div>
         </div>
       </Card>

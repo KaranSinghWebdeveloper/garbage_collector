@@ -53,7 +53,7 @@ export default function RegisterPage() {
     setIsLoading(true)
     setError('')
     try {
-      const user = await register({ name, email, phone, password })
+      const user = await register({ name, email, phone, password, role })
       if (user.role === 'COLLECTOR') {
         router.push(ROUTES.collector)
       } else {

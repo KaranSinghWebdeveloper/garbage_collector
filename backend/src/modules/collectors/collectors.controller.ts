@@ -44,8 +44,13 @@ export const getJobById = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const acceptJob = asyncHandler(async (req: Request, res: Response) => {
-  const updated = await collectorService.transitionJobStatus(req.params.id, 'ACCEPTED', req.user!.id);
-  return sendSuccess(res, updated, 'Collector accepted assigned job');
+  const updated = await collectorService.acceptJob(req.params.id, req.user!.id);
+  return sendSuccess(res, updated, 'Collector accepted job request');
+});
+
+export const cancelAcceptance = asyncHandler(async (req: Request, res: Response) => {
+  const updated = await collectorService.cancelAcceptance(req.params.id, req.user!.id);
+  return sendSuccess(res, updated, 'Collector cancelled acceptance');
 });
 
 export const rejectJob = asyncHandler(async (req: Request, res: Response) => {
@@ -64,7 +69,8 @@ export const arriveJob = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const completeJob = asyncHandler(async (req: Request, res: Response) => {
-  const updated = await collectorService.transitionJobStatus(req.params.id, 'COLLECTED', req.user!.id);
+  const otp = req.body.otp || req.body.pickup_otp;
+  const updated = await collectorService.transitionJobStatus(req.params.id, 'COLLECTED', req.user!.id, otp);
   return sendSuccess(res, updated, 'Collector completed pickup (COLLECTED)');
 });
 

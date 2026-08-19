@@ -62,4 +62,23 @@ export const customerService = {
       ]
     }
   },
+
+  async getAllCustomersForAdmin(): Promise<any[]> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.admin.customers)
+      const data = res.data?.data || res.data
+      return Array.isArray(data) ? data : []
+    } catch {
+      return []
+    }
+  },
+
+  async getCustomerByIdForAdmin(customerId: string): Promise<any> {
+    try {
+      const res = await apiClient.get(API_ENDPOINTS.admin.customerById(customerId))
+      return res.data?.data || res.data
+    } catch {
+      return null
+    }
+  },
 }

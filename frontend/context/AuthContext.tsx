@@ -9,7 +9,7 @@ interface AuthContextType {
   isLoading: boolean
   isAuthenticated: boolean
   login: (email: string, password?: string) => Promise<User>
-  register: (data: { name: string; email: string; phone: string; password: string }) => Promise<User>
+  register: (data: { name: string; email: string; phone: string; password: string; role?: string }) => Promise<User>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
   updateUser: (updatedUser: Partial<User>) => void
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const handleRegister = async (data: { name: string; email: string; phone: string; password: string }) => {
+  const handleRegister = async (data: { name: string; email: string; phone: string; password: string; role?: string }) => {
     setIsLoading(true)
     try {
       const registeredUser = await authService.register(data)

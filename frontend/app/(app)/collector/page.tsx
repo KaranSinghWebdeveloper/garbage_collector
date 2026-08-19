@@ -1,13 +1,17 @@
 'use client'
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { dashboardService, subscriptionService, collectorService } from '@/services'
+import { dashboardService, subscriptionService } from '@/services'
 import { useAuth } from '@/context/AuthContext'
 import { ROUTES } from '@/config/constants'
 import { Card, Button, Badge } from '@/components/ui'
 import { formatAddressString } from '@/lib/utils'
 import type { CollectorDashboardStats, DailySubscriptionTask } from '@/types'
 import { CheckCircle2, MapPin, Navigation, Clock, ShieldCheck, RefreshCw, UserCheck } from 'lucide-react'
+
+function isDone(status: string) {
+  return status === 'COMPLETED' || status === 'COLLECTED'
+}
 
 export default function CollectorDashboardPage() {
   const { user } = useAuth()
@@ -22,7 +26,7 @@ export default function CollectorDashboardPage() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      const s = await dashboardService.getCollectorStats('col-1')
+      const s = await dashboardService.getCollectorStats()
       const r = await subscriptionService.getOperatingRadius()
       const off = await subscriptionService.getWeeklyOffDay()
       const tasks = await subscriptionService.getDailySubscriptionTasks(r)
@@ -42,32 +46,47 @@ export default function CollectorDashboardPage() {
   const handleCompleteDailyTask = async (taskId: string, customerName: string) => {
     setIsSubmitting(taskId)
     try {
-      const collectorName = user?.name || 'Ramesh Kumar'
+      const collectorName = user?.name || 'Collector'
       await subscriptionService.completeDailyTask(taskId, collectorName)
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+      // Optimistically mark as completed in UI
       setDailyTasks(prev =>
         prev.map(t =>
           t.id === taskId
-            ? { ...t, status: 'COMPLETED', completedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), completedByCollectorName: collectorName }
+            ? { ...t, status: 'COMPLETED', completedAt: timeStr, completedByCollectorName: collectorName }
             : t
         )
       )
+
+      // Refresh stats from DB
+      const updatedStats = await dashboardService.getCollectorStats()
+      setStats(updatedStats)
+
       setToastMessage(`✓ Marked daily pickup for ${customerName} as completed!`)
+      setTimeout(() => setToastMessage(null), 4000)
+    } catch (err: any) {
+      setToastMessage(`✗ Failed to mark complete: ${err?.message || 'Please try again'}`)
       setTimeout(() => setToastMessage(null), 4000)
     } finally {
       setIsSubmitting(null)
     }
   }
 
-  const driverName = user?.name || 'Ramesh'
-  const completedCount = dailyTasks.filter(t => t.status === 'COMPLETED').length
-  const pendingCount = dailyTasks.filter(t => t.status === 'PENDING').length
-  const todayEarnings = (stats?.todayEarnings ?? 0) + (completedCount * 45)
+  const driverName = user?.name || 'Collector'
+  // Derive counts from actual task list (already normalized by subscription.service)
+  const completedTasks = dailyTasks.filter(t => isDone(t.status))
+  const pendingTasks = dailyTasks.filter(t => !isDone(t.status))
+  const completedCount = completedTasks.length
+  const pendingCount = pendingTasks.length
+  // Earnings: use backend stats if available, else calculate from tasks
+  const todayEarnings = stats?.todayEarnings ?? (completedCount * 80)
 
   if (isLoading && !stats) {
     return (
       <div className="p-12 text-center space-y-3">
         <div className="w-8 h-8 border-4 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <div className="text-sm text-gray-500 font-semibold">Loading collector dashboard & route tasks...</div>
+        <div className="text-sm text-gray-500 font-semibold">Loading collector dashboard &amp; route tasks...</div>
       </div>
     )
   }
@@ -76,7 +95,7 @@ export default function CollectorDashboardPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-12 font-sans">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-50 bg-brand-700 text-white px-5 py-3 rounded-xl shadow-xl font-bold flex items-center gap-2 text-sm animate-bounce">
+        <div className={`fixed top-20 right-4 z-50 px-5 py-3 rounded-xl shadow-xl font-bold flex items-center gap-2 text-sm ${toastMessage.startsWith('✗') ? 'bg-red-600 text-white' : 'bg-brand-700 text-white animate-bounce'}`}>
           <CheckCircle2 className="w-5 h-5 text-green-300" />
           {toastMessage}
         </div>
@@ -108,23 +127,23 @@ export default function CollectorDashboardPage() {
         </div>
       </div>
 
-      {/* Metrics Grid */}
+      {/* Metrics Grid — purely from dailyTasks (real DB data) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="p-4 text-center border border-gray-200">
+        <Card className="p-4 text-center border border-gray-200 shadow-xs">
           <div className="text-2xl font-extrabold text-gray-900">{dailyTasks.length}</div>
-          <div className="text-xs text-gray-500 font-semibold mt-1">Total Plan Tasks (&le;{radiusKm}km)</div>
+          <div className="text-xs text-gray-500 font-semibold mt-1">Total Plan Tasks (≤{radiusKm}km)</div>
         </Card>
-        <Card className="p-4 text-center bg-green-50 border-green-200">
+        <Card className="p-4 text-center bg-green-50 border-green-200 shadow-xs">
           <div className="text-2xl font-extrabold text-green-700">{completedCount}</div>
           <div className="text-xs text-green-800 font-semibold mt-1">Completed Pickups</div>
         </Card>
-        <Card className="p-4 text-center bg-amber-50 border-amber-200">
+        <Card className="p-4 text-center bg-amber-50 border-amber-200 shadow-xs">
           <div className="text-2xl font-extrabold text-amber-700">{pendingCount}</div>
           <div className="text-xs text-amber-800 font-semibold mt-1">Pending Doorsteps</div>
         </Card>
-        <Card className="p-4 text-center bg-brand-50 border-brand-200">
+        <Card className="p-4 text-center bg-brand-50 border-brand-200 shadow-xs">
           <div className="text-2xl font-extrabold text-brand-700">₹{todayEarnings}</div>
-          <div className="text-xs text-brand-800 font-semibold mt-1">Today's Earnings</div>
+          <div className="text-xs text-brand-800 font-semibold mt-1">Today&apos;s Earnings</div>
         </Card>
       </div>
 
@@ -159,8 +178,10 @@ export default function CollectorDashboardPage() {
         </div>
 
         {dailyTasks.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 text-sm">
-            No daily subscription households found within {radiusKm} km.
+          <div className="p-8 text-center space-y-2">
+            <div className="text-4xl">🎉</div>
+            <div className="text-gray-600 font-semibold text-sm">All daily pickups complete or no active requests!</div>
+            <div className="text-gray-400 text-xs">No pending daily subscription households found within {radiusKm} km.</div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -168,13 +189,13 @@ export default function CollectorDashboardPage() {
               <div
                 key={task.id}
                 className={`p-4 rounded-xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                  task.status === 'COMPLETED' ? 'bg-green-50/60 border-green-200' : 'bg-white border-gray-200 hover:border-brand-400 shadow-sm'
+                  isDone(task.status) ? 'bg-green-50/60 border-green-200' : 'bg-white border-gray-200 hover:border-brand-400 shadow-sm'
                 }`}
               >
                 <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-gray-900 text-base">{task.customerName}</span>
-                    <Badge variant={task.status === 'COMPLETED' ? 'success' : 'brand'} className="text-[11px]">
+                    <Badge variant={isDone(task.status) ? 'success' : 'brand'} className="text-[11px]">
                       {task.distanceKm} km away
                     </Badge>
                     <span className="text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-700">
@@ -191,25 +212,27 @@ export default function CollectorDashboardPage() {
                     <span className="flex items-center gap-1 font-medium">
                       <Clock className="w-3.5 h-3.5 text-gray-400" /> {task.timeSlot}
                     </span>
-                    <span>Waste Category: <strong className="text-gray-800">{task.wasteType}</strong></span>
+                    <span>Waste: <strong className="text-gray-800">{task.wasteType}</strong></span>
                   </div>
                 </div>
 
                 {/* Status / Action Button */}
                 <div className="flex sm:flex-col items-end justify-between sm:justify-center gap-2">
-                  {task.status === 'COMPLETED' ? (
+                  {isDone(task.status) ? (
                     <div className="text-right">
-                      <Badge variant="success" className="px-3 py-1 text-xs">
+                      <Badge variant="success" className="px-3 py-1 text-xs font-bold">
                         ✓ Completed Today
                       </Badge>
-                      <div className="text-[11px] text-gray-500 font-semibold mt-1">
-                        at {task.completedAt} by {task.completedByCollectorName || driverName}
-                      </div>
+                      {task.completedAt && (
+                        <div className="text-[11px] text-gray-500 font-semibold mt-1">
+                          at {task.completedAt} by {task.completedByCollectorName || driverName}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <Button
                       size="sm"
-                      className="bg-brand-600 hover:bg-brand-700 text-white font-bold px-4"
+                      className="bg-brand-600 hover:bg-brand-700 text-white font-bold px-4 cursor-pointer"
                       isLoading={isSubmitting === task.id}
                       onClick={() => handleCompleteDailyTask(task.id, task.customerName)}
                       leftIcon={<CheckCircle2 className="w-4 h-4" />}
@@ -224,18 +247,11 @@ export default function CollectorDashboardPage() {
         )}
       </Card>
 
-      {/* Next On-Demand Job Card */}
+      {/* Quick Actions */}
       <Card className="p-6 space-y-4 border-l-4 border-l-brand-600 bg-white shadow-sm">
         <div className="flex items-center justify-between">
-          <Badge variant="brand">ON-DEMAND SINGLE PICKUP</Badge>
-          <span className="text-xs font-semibold text-gray-500">Slot: 8:00 AM – 10:00 AM</span>
-        </div>
-        <div>
-          <h3 className="text-lg font-bold text-gray-900">Priya Sharma (On-Demand)</h3>
-          <p className="text-sm text-gray-600 flex items-center gap-1 mt-1">
-            <MapPin className="w-4 h-4 text-brand-600" /> Flat 402, Green Valley Apartments, Off Link Road (1.2 km)
-          </p>
-          <div className="text-xs text-gray-500 mt-2">Waste Category: <span className="font-bold text-gray-800">Mixed Waste (Medium)</span></div>
+          <Badge variant="brand">QUICK ACTIONS</Badge>
+          <span className="text-xs font-semibold text-gray-500">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</span>
         </div>
         <div className="flex gap-3 pt-2">
           <Link href={ROUTES.collectorMap} className="flex-1">

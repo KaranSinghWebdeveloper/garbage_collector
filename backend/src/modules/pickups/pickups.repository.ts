@@ -36,31 +36,38 @@ export class PickupRepository {
   async findAssignedToCollector(collectorId: string, limit: number, offset: number): Promise<{ rows: PickupRequestEntity[]; count: number }> {
     const countRes = await pool.query(
       `SELECT COUNT(DISTINCT pr.id) FROM pickup_requests pr
-       JOIN pickup_assignments pa ON pr.id = pa.pickup_request_id
-       WHERE pa.collector_id = $1`,
+       LEFT JOIN pickup_assignments pa ON pr.id = pa.pickup_request_id
+       WHERE pr.accepted_by_collector_id = $1
+          OR pa.collector_id = $1
+          OR (pr.accepted_by_collector_id IS NULL AND pa.collector_id IS NULL AND pr.status NOT IN ('COLLECTED', 'COMPLETED', 'CANCELLED'))`,
       [collectorId],
     );
 
     const dataRes = await pool.query<PickupRequestEntity>(
       `SELECT DISTINCT pr.* FROM pickup_requests pr
-       JOIN pickup_assignments pa ON pr.id = pa.pickup_request_id
-       WHERE pa.collector_id = $1
-       ORDER BY pr.scheduled_at ASC
+       LEFT JOIN pickup_assignments pa ON pr.id = pa.pickup_request_id
+       WHERE pr.accepted_by_collector_id = $1
+          OR pa.collector_id = $1
+          OR (pr.accepted_by_collector_id IS NULL AND pa.collector_id IS NULL AND pr.status NOT IN ('COLLECTED', 'COMPLETED', 'CANCELLED'))
+       ORDER BY pr.created_at DESC
        LIMIT $2 OFFSET $3`,
       [collectorId, limit, offset],
     );
 
     return {
       rows: dataRes.rows,
-      count: parseInt(countRes.rows[0].count, 10),
+      count: parseInt(countRes.rows[0]?.count || '0', 10),
     };
   }
 
   async create(customerId: string, data: CreatePickupDto, client?: PoolClient): Promise<PickupRequestEntity> {
     const dbClient = client || pool;
+    // Generate 6-digit numeric OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
     const res = await dbClient.query<PickupRequestEntity>(
-      `INSERT INTO pickup_requests (customer_id, address_id, scheduled_at, pickup_type, notes, estimated_amount, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'REQUESTED')
+      `INSERT INTO pickup_requests (customer_id, address_id, scheduled_at, pickup_type, notes, estimated_amount, status, pickup_otp)
+       VALUES ($1, $2, $3, $4, $5, $6, 'REQUESTED', $7)
        RETURNING *`,
       [
         customerId,
@@ -69,6 +76,7 @@ export class PickupRepository {
         data.pickup_type || 'ON_DEMAND',
         data.notes || null,
         data.estimated_amount || 0.00,
+        otp,
       ],
     );
     return res.rows[0];

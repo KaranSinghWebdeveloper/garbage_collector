@@ -26,12 +26,12 @@ export class AuthRepository {
     return res.rows[0] || null;
   }
 
-  async createUser(data: { name: string; email: string; phone: string; password_hash: string }): Promise<UserEntity> {
+  async createUser(data: { name: string; email: string; phone: string; password_hash: string; role?: string }): Promise<UserEntity> {
     const res = await pool.query<UserEntity>(
       `INSERT INTO users (name, email, phone, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, 'CUSTOMER', 'ACTIVE')
+       VALUES ($1, $2, $3, $4, $5, 'ACTIVE')
        RETURNING *`,
-      [data.name, data.email, data.phone, data.password_hash],
+      [data.name, data.email, data.phone, data.password_hash, data.role || 'CUSTOMER'],
     );
     return res.rows[0];
   }
