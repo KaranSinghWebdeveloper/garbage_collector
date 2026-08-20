@@ -108,8 +108,8 @@ export default function CollectorJobsPage() {
 
   const pendingDailyTasks = dailyTasks.filter(t => t.status !== 'COMPLETED')
   const completedDailyTasks = dailyTasks.filter(t => t.status === 'COMPLETED')
-  const activePickups = jobs.filter(j => ['REQUESTED', 'ASSIGNED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED'].includes(j.status))
-  const completedPickups = jobs.filter(j => ['COMPLETED', 'COLLECTED'].includes(j.status))
+  const activePickups = jobs.filter(j => ['REQUESTED', 'ASSIGNED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED'].includes(j.status) && (j as any).pickup_type !== 'DAILY_SUBSCRIPTION' && (j as any).pickupType !== 'DAILY_SUBSCRIPTION')
+  const completedPickups = jobs.filter(j => ['COMPLETED', 'COLLECTED'].includes(j.status) && (j as any).pickup_type !== 'DAILY_SUBSCRIPTION' && (j as any).pickupType !== 'DAILY_SUBSCRIPTION')
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12 font-sans text-gray-900">

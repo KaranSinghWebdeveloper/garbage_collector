@@ -80,8 +80,9 @@ export default function PickupHistoryPage() {
                   <MapPin className="w-3.5 h-3.5 text-gray-400" /> {pickup.address?.line1 || 'Flat 402, Green Valley Apartments'}, {pickup.address?.city || 'Mumbai'}
                 </div>
 
-                {/* Display OTP for Active/Scheduled Pickup requests */}
-                {(pickup as any).pickup_otp || (pickup as any).pickupOtp ? (
+                {/* Display OTP ONLY for Active/Scheduled Pickup requests */}
+                {['REQUESTED', 'ASSIGNED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'PENDING'].includes(pickup.status) &&
+                 ((pickup as any).pickup_otp || (pickup as any).pickupOtp) ? (
                   <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-brand-50 border border-brand-200 text-brand-900 font-extrabold text-xs">
                     <span className="text-[11px] text-brand-700 font-semibold uppercase tracking-wider">Verification OTP:</span>
                     <span className="text-sm font-black tracking-widest text-brand-700 font-mono bg-white px-2 py-0.5 rounded-md border border-brand-300 shadow-xs">

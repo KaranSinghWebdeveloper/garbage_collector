@@ -342,8 +342,9 @@ export class CollectorService {
 
     const extra: any = {};
     if (effectiveStatus === 'COLLECTED') {
-      // Validate OTP if pickup has an OTP set
-      if (pickup?.pickup_otp) {
+      // Validate OTP only for ON_DEMAND / RECYCLING pickups (daily subscription pickups do not require OTP)
+      const isDailySub = pickup?.pickup_type === 'DAILY_SUBSCRIPTION' || (pickup as any)?.pickupType === 'DAILY_SUBSCRIPTION';
+      if (!isDailySub && pickup?.pickup_otp) {
         const cleanProvidedOtp = (otp || '').trim();
         const cleanStoredOtp = (pickup.pickup_otp || '').trim();
         if (cleanProvidedOtp !== cleanStoredOtp) {

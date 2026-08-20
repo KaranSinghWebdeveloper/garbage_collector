@@ -159,7 +159,13 @@ export const subscriptionService = {
         return [];
       }
 
-      return rawList.map((item: any) => {
+      // Filter only daily subscription pickup requests
+      const dailySubList = rawList.filter((item: any) => {
+        const type = (item.pickup_type || item.pickupType || '').toUpperCase();
+        return type === 'DAILY_SUBSCRIPTION' || type === 'DAILY';
+      });
+
+      return dailySubList.map((item: any) => {
         // Normalize status: treat both COLLECTED and COMPLETED as 'COMPLETED'
         const rawStatus = item.status || 'REQUESTED';
         const normalizedStatus = (rawStatus === 'COLLECTED' || rawStatus === 'COMPLETED') ? 'COMPLETED' : rawStatus;

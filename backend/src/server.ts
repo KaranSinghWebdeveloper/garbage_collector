@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { pool } from './database/pool.js';
 import { checkDatabaseHealth } from './config/database.js';
+import { initDailySubscriptionJob } from './jobs/daily-subscription.job.js';
 
 const startServer = async () => {
   try {
@@ -17,6 +18,7 @@ const startServer = async () => {
       logger.info(`🚀 Garbage Collection Backend running in [${env.NODE_ENV}] mode on port ${env.PORT}`);
       logger.info(`📊 Health Check: GET http://localhost:${env.PORT}/health`);
       logger.info(`📚 Swagger Documentation: http://localhost:${env.PORT}/api/docs`);
+      initDailySubscriptionJob();
     });
 
     const handleShutdown = async (signal: string) => {
