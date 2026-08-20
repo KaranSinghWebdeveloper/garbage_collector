@@ -64,13 +64,16 @@ export default function PickupHistoryPage() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {filtered.map(pickup => (
-            <Card key={pickup.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-gray-900 text-base">{pickup.wasteType || 'Mixed'} Waste</span>
-                  <Badge className={getPickupStatusColor(pickup.status)}>{getPickupStatusLabel(pickup.status)}</Badge>
-                </div>
+          {filtered.map(pickup => {
+            const pickupTitle = (pickup as any).wasteType || (pickup as any).notes || (pickup as any).waste_type || 'Mixed Waste'
+
+            return (
+              <Card key={pickup.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-gray-900 text-base">{pickupTitle}</span>
+                    <Badge className={getPickupStatusColor(pickup.status)}>{getPickupStatusLabel(pickup.status)}</Badge>
+                  </div>
                 <div className="text-xs text-gray-500 flex items-center gap-3">
                   <span>📅 {pickup.scheduledDate || 'Today'}</span>
                   <span>⏰ {pickup.scheduledTimeSlot || '07:00 AM - 09:00 AM'}</span>
@@ -110,7 +113,7 @@ export default function PickupHistoryPage() {
                 )}
               </div>
             </Card>
-          ))}
+          )})}
         </div>
       )}
     </div>

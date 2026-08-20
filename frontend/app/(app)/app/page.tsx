@@ -41,10 +41,16 @@ export default function CustomerDashboardPage() {
     )
   }
 
-  const completedPickups = stats?.completedPickups ?? 14
-  const totalPickups = stats?.totalPickups ?? 26
-  const totalRecycled = stats?.totalRecycled ?? 12.4
-  const co2Saved = stats?.co2Saved ?? 6.2
+  const rawStats = stats as any
+  const completedPickups = rawStats?.completedPickups ?? 0
+  const totalPickups = rawStats?.totalPickups ?? 0
+  const missedPickups = rawStats?.missedPickups ?? 0
+  const completionPercentage = rawStats?.completionPercentage ?? 100
+  const totalRecycled = rawStats?.totalRecycled ?? 0
+  const co2Saved = rawStats?.co2Saved ?? 0
+  const customerAddress = rawStats?.user?.address || 'Flat 402, Green Valley Apartments, Mumbai'
+  const activeSub = rawStats?.activeSubscription
+  const todayPickup = rawStats?.todayPickup
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
@@ -52,10 +58,10 @@ export default function CustomerDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">
-            Good morning, {user?.name || 'Priya'} 👋
+            Good morning, {user?.name || rawStats?.user?.name || 'Customer'} 👋
           </h1>
           <p className="text-sm text-gray-500 flex items-center gap-1.5 mt-1">
-            <MapPin className="w-4 h-4 text-brand-600" /> Flat 402, Green Valley Apartments, Mumbai
+            <MapPin className="w-4 h-4 text-brand-600" /> {customerAddress}
           </p>
         </div>
         <Link href={ROUTES.requestPickup}>
@@ -73,35 +79,61 @@ export default function CustomerDashboardPage() {
               Today's Scheduled Pickup
             </Badge>
             <span className="text-xs font-semibold text-brand-100 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" /> Slot: 6:00 AM – 10:00 AM
+              <Clock className="w-3.5 h-3.5" /> Slot: {todayPickup?.slot || '07:00 AM – 09:00 AM'}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
             <div>
-              <div className="text-3xl font-extrabold tracking-tight">Mixed Household Waste</div>
-              <p className="text-brand-100 text-sm mt-1">Doorstep collection scheduled for your apartment.</p>
+              <div className="text-3xl font-extrabold tracking-tight">
+                {todayPickup?.title || 'Daily Household Plan Garbage Collection'}
+              </div>
+              <p className="text-brand-100 text-sm mt-1">
+                {todayPickup ? 'Doorstep collection scheduled for your doorstep.' : 'Doorstep waste collection active for your registered address.'}
+              </p>
             </div>
 
-            {/* Collector Assigned Card */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-white text-brand-800 font-bold flex items-center justify-center text-sm shadow">
-                  RK
-                </div>
-                <div>
-                  <div className="text-sm font-bold">Ramesh Kumar</div>
-                  <div className="text-xs text-brand-200 flex items-center gap-1">
-                    <Star className="w-3 h-3 text-amber-300 fill-current" /> 4.9 Rating · Verified
+            {/* Daily Subscription Active Status Card */}
+            {activeSub?.status === 'ACTIVE' ? (
+              <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-400/20 text-emerald-300 font-extrabold flex items-center justify-center text-base border border-emerald-400/30">
+                    ✓
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold flex items-center gap-2 text-white">
+                      Subscription Active
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    </div>
+                    <div className="text-xs text-brand-200">
+                      Daily doorstep pickup enabled
+                    </div>
                   </div>
                 </div>
+                <Link href={ROUTES.appDailyPlan}>
+                  <Button size="sm" className="bg-white text-brand-900 hover:bg-brand-50 text-xs font-bold shadow-xs">
+                    View Calendar
+                  </Button>
+                </Link>
               </div>
-              <Link href={ROUTES.tracking}>
-                <Button size="sm" className="bg-white text-brand-900 hover:bg-brand-50 text-xs font-bold">
-                  Track Live
-                </Button>
-              </Link>
-            </div>
+            ) : (
+              <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 font-extrabold flex items-center justify-center text-base border border-amber-400/30">
+                    !
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-white">Plan Inactive</div>
+                    <div className="text-xs text-brand-200">Subscribe for daily collection</div>
+                  </div>
+                </div>
+                <Link href={ROUTES.appDailyPlan}>
+                  <Button size="sm" className="bg-white text-brand-900 hover:bg-brand-50 text-xs font-bold shadow-xs">
+                    Subscribe Now
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </Card>
@@ -154,10 +186,10 @@ export default function CustomerDashboardPage() {
         <Card className="lg:col-span-2 p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-gray-100 pb-4">
             <div>
-              <h3 className="text-lg font-bold text-gray-900">Active Subscription</h3>
-              <p className="text-xs text-gray-500">Standard Daily Plan (Mon–Sat)</p>
+              <h3 className="text-lg font-bold text-gray-900">{activeSub?.planName || 'Standard Daily Plan (Mon–Sat)'}</h3>
+              <p className="text-xs text-gray-500">Daily Household Waste Doorstep Collection</p>
             </div>
-            <Badge variant="success">Active</Badge>
+            <Badge variant="success">{activeSub?.status || 'Active'}</Badge>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
@@ -170,18 +202,18 @@ export default function CustomerDashboardPage() {
               <div className="text-[11px] text-brand-800 font-medium mt-0.5">Completed</div>
             </div>
             <div className="bg-amber-50 p-3.5 rounded-xl">
-              <div className="text-2xl font-extrabold text-amber-700">1</div>
+              <div className="text-2xl font-extrabold text-amber-700">{missedPickups}</div>
               <div className="text-[11px] text-amber-800 font-medium mt-0.5">Missed</div>
             </div>
             <div className="bg-blue-50 p-3.5 rounded-xl">
-              <div className="text-2xl font-extrabold text-blue-700">93%</div>
+              <div className="text-2xl font-extrabold text-blue-700">{completionPercentage}%</div>
               <div className="text-[11px] text-blue-800 font-medium mt-0.5">Completion</div>
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-2">
             <div className="text-xs text-gray-500">
-              Renews automatically on <span className="font-bold text-gray-800">Sep 1, 2026</span>
+              Renews automatically on <span className="font-bold text-gray-800">{activeSub?.renewsAt || 'Sep 1, 2026'}</span>
             </div>
             <Link href={ROUTES.appDailyPlan}>
               <Button variant="outline" size="sm">

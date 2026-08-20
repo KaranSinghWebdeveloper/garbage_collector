@@ -47,6 +47,7 @@ export default function DailyPlanPage() {
   const [currentMonth, setCurrentMonth] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isToggling, setIsToggling] = useState(false)
+  const [isSubscribing, setIsSubscribing] = useState(false)
 
   const load = useCallback(async () => {
     setIsLoading(true)
@@ -63,6 +64,18 @@ export default function DailyPlanPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  const handleSubscribe = async () => {
+    setIsSubscribing(true)
+    try {
+      await subscriptionService.createSubscription({ planId: '', addressId: '', preferredTimeSlot: '07:00 AM - 09:00 AM', startDate: new Date().toISOString() })
+      await load()
+    } catch (err: any) {
+      alert(err?.message || 'Failed to subscribe to daily plan.')
+    } finally {
+      setIsSubscribing(false)
+    }
+  }
 
   const handleTogglePause = async () => {
     if (!sub) return
@@ -135,13 +148,19 @@ export default function DailyPlanPage() {
 
       {/* ── No subscription state ─────────────────────────────── */}
       {!isLoading && !sub && (
-        <Card className="p-8 flex flex-col items-center justify-center text-center gap-3 bg-white border border-gray-100">
-          <AlertCircle className="w-10 h-10 text-gray-300" />
-          <h3 className="text-lg font-bold text-gray-700">No Active Subscription</h3>
-          <p className="text-sm text-gray-400 max-w-sm">
-            You don't have an active daily collection plan yet. Subscribe to get daily doorstep waste pickup.
-          </p>
-          <Button variant="primary" size="sm" className="mt-2">Browse Plans</Button>
+        <Card className="p-8 flex flex-col items-center justify-center text-center gap-4 bg-white border border-gray-100 shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center font-bold text-2xl">
+            📅
+          </div>
+          <div className="space-y-1 max-w-md">
+            <h3 className="text-lg font-bold text-gray-900">No Active Daily Subscription</h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Subscribe to the Standard Household Daily Waste Collection plan (₹299/month) for hassle-free doorstep garbage pickup Monday through Saturday.
+            </p>
+          </div>
+          <Button variant="primary" size="md" onClick={handleSubscribe} isLoading={isSubscribing} className="mt-2 font-bold px-6">
+            Subscribe Now · ₹299/month
+          </Button>
         </Card>
       )}
 

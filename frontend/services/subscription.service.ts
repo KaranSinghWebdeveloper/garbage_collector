@@ -194,11 +194,7 @@ export const subscriptionService = {
   },
 
   async completeDailyTask(taskId: string, _collectorName?: string): Promise<any> {
-    try {
-      const res = await apiClient.post(API_ENDPOINTS.collector.completeJob(taskId));
-      return res.data;
-    } catch {
-      return { success: true, status: 'COMPLETED' };
-    }
+    const res = await apiClient.post(API_ENDPOINTS.collector.completeJob(taskId));
+    return res.data;
   },
 };

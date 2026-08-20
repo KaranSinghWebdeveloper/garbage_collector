@@ -93,14 +93,9 @@ export default function CollectorJobsPage() {
     setIsSubmitting(taskId)
     try {
       await subscriptionService.completeDailyTask(taskId, 'Ramesh Kumar')
-      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      setDailyTasks(prev =>
-        prev.map(t =>
-          t.id === taskId
-            ? { ...t, status: 'COMPLETED', completedAt: timeStr, completedByCollectorName: 'Ramesh Kumar' }
-            : t
-        )
-      )
+      await loadData()
+    } catch (err: any) {
+      alert(err?.response?.data?.message || err?.message || 'Failed to complete daily task.')
     } finally {
       setIsSubmitting(null)
     }
